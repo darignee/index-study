@@ -1,0 +1,157 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Tasks &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Tasks</h1>
+    <p class="page-subtitle">Assignments, deadlines and priorities across your courses.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('tasks.deleted') }}">
+      <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Recently deleted{% if deleted_count %} ({{ deleted_count }}){% endif %}
+    </a>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
+            data-bs-target="#addTask" aria-expanded="false" aria-controls="addTask">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add task
+    </button>
+  </div>
+</div>
+
+<div class="collapse mb-4" id="addTask">
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="panel-title mb-3">New task</h2>
+      <form method="post" action="{{ url_for('tasks.create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="task-title">Title</label>
+            <input class="form-control" id="task-title" name="title"
+                   placeholder="Finish problem set 4" maxlength="200" required>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="task-course">Course</label>
+            <select class="form-select" id="task-course" name="course_id">
+              <option value="">No course</option>
+              {% for course in courses %}
+                <option value="{{ course.id }}"
+                        {% if selected_course and selected_course.id == course.id %}selected{% endif %}>
+                  {{ course.code }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="task-priority">Priority</label>
+            <select class="form-select" id="task-priority" name="priority">
+              <option value="high">High — red</option>
+              <option value="medium" selected>Medium — orange</option>
+              <option value="low">Low — green</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-4">
+            <label class="form-label" for="task-deadline">Deadline</label>
+            <input class="form-control" id="task-deadline" type="datetime-local" name="deadline">
+          </div>
+          <div class="col-12 col-lg-8">
+            <label class="form-label" for="task-description">Description</label>
+            <input class="form-control" id="task-description" name="description"
+                   placeholder="Optional details" maxlength="5000">
+          </div>
+        </div>
+        <button class="btn btn-primary mt-4" type="submit">Add task</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card panel mb-4">
+  <div class="card-body p-4">
+    <div class="panel-head">
+      <h2 class="panel-title">View</h2>
+      <form method="get" class="d-flex gap-2 align-items-center">
+        <label class="form-label mb-0" for="filter-course">Course</label>
+        <select class="form-select form-select-sm" id="filter-course" name="course_id"
+                onchange="this.form.submit()">
+          <option value="">All courses</option>
+          {% for course in courses %}
+            <option value="{{ course.id }}"
+                    {% if selected_course and selected_course.id == course.id %}selected{% endif %}>
+              {{ course.code }} · {{ course.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+    <p class="empty-inline mb-0">
+      Sorted by priority first, then nearest deadline. High-priority tasks stay pinned on top.
+    </p>
+  </div>
+</div>
+
+{% if pinned %}
+  <section class="mb-4" aria-labelledby="pinned-heading">
+    <div class="section-heading">
+      <h2 class="section-title" id="pinned-heading">
+        <i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Pinned — high priority
+      </h2>
+      <span class="panel-hint">{{ pinned|length }} task{{ '' if pinned|length == 1 else 's' }}</span>
+    </div>
+    <div class="card">
+      <ul class="task-list">
+        {% for task in pinned %}
+          {% include "sections/_task_row.html" %}
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+{% endif %}
+
+<section class="mb-4" aria-labelledby="open-heading">
+  <div class="section-heading">
+    <h2 class="section-title" id="open-heading">Pending</h2>
+    <span class="panel-hint">{{ others|length }} task{{ '' if others|length == 1 else 's' }}</span>
+  </div>
+  {% if others %}
+    <div class="card">
+      <ul class="task-list">
+        {% for task in others %}
+          {% include "sections/_task_row.html" %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="card-body p-0">
+        {{ ui.empty_state(
+          "bi-check2-square",
+          "Nothing pending",
+          "Add a task or choose a different course filter."
+        ) }}
+      </div>
+    </div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="done-heading">
+  <div class="section-heading">
+    <h2 class="section-title" id="done-heading">Completed</h2>
+    <span class="panel-hint">{{ completed|length }} task{{ '' if completed|length == 1 else 's' }}</span>
+  </div>
+  {% if completed %}
+    <div class="card">
+      <ul class="task-list">
+        {% for task in completed %}
+          {% set done = true %}
+          {% include "sections/_task_row.html" %}
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <p class="empty-inline">No completed tasks yet. Check one off to see it here.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Quiz history &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('quizzes.index') }}">Quizzes</a>
+  <span aria-hidden="true">/</span>
+  <span>History</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Quiz history</h1>
+    <p class="page-subtitle">Every saved attempt with its score, date and time taken.</p>
+  </div>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('quizzes.create_quiz') }}">
+    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Create quiz
+  </a>
+</div>
+
+{% if attempts %}
+  <div class="card panel">
+    <div class="card-body p-4">
+      <ul class="plain-list">
+        {% for attempt in attempts %}
+          <li class="plain-row">
+            <span class="course-bar" style="--course-color: {{ attempt.quiz.course.color }}"></span>
+            <div class="plain-body">
+              <p class="plain-title">{{ attempt.quiz.title }}</p>
+              <p class="plain-meta">
+                {{ attempt.quiz.course.code }} ·
+                {{ attempt.completed_at.strftime('%B %d, %Y · %H:%M') }}
+                {% if attempt.duration_seconds is not none %}
+                  · {{ attempt.duration_seconds // 60 }}m {{ attempt.duration_seconds % 60 }}s
+                {% endif %}
+              </p>
+            </div>
+            <span class="score-pill">{{ attempt.score }}/{{ attempt.total }}</span>
+            <a class="btn btn-outline-dark btn-sm" href="{{ url_for('quizzes.result', attempt_id=attempt.id) }}">
+              Review
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-clock-history",
+        "No quiz attempts yet",
+        "Take a quiz and your score, date and elapsed time will be saved here."
+      ) }}
+      <div class="text-center pb-4">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('quizzes.index') }}">Go to quizzes</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}{{ quiz.title }} &middot; Quizzes &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('quizzes.index') }}">Quizzes</a>
+  <span aria-hidden="true">/</span>
+  <span>{{ quiz.title }}</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">{{ quiz.title }}</h1>
+    <p class="page-subtitle">
+      {{ quiz.course.code }} · {{ quiz.course.name }} ·
+      {{ quiz.questions|length }} question{{ '' if quiz.questions|length == 1 else 's' }}
+    </p>
+  </div>
+  <span class="page-meta">
+    <i class="bi bi-stopwatch me-1" aria-hidden="true"></i>
+    <span data-quiz-timer>00:00</span>
+  </span>
+</div>
+
+{% if quiz.questions %}
+  <form method="post" action="{{ url_for('quizzes.submit', quiz_id=quiz.id) }}"
+        data-quiz-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="duration_seconds" value="0" data-quiz-duration>
+
+    <div class="card panel">
+      <div class="card-body p-4">
+        {% for question in quiz.questions %}
+          <fieldset class="quiz-result-row">
+            <legend class="quiz-result-prompt">
+              {{ loop.index }}. {{ question.prompt }}
+            </legend>
+            <div class="quiz-option-grid">
+              {% for option in question.options %}
+                <label class="quiz-option">
+                  <input type="radio" name="q_{{ question.id }}" value="{{ loop.index0 }}">
+                  <span><strong>{{ ['A', 'B', 'C', 'D'][loop.index0] }}.</strong> {{ option }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </fieldset>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-4">
+      <button class="btn btn-primary" type="submit">Submit answers</button>
+      <a class="btn btn-outline-dark" href="{{ url_for('quizzes.index') }}">Cancel</a>
+    </div>
+  </form>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-patch-question",
+        "This quiz has no questions",
+        "Delete it and create a new quiz with at least one complete question."
+      ) }}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

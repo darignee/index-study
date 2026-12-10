@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block body_class %}app-body{% endblock %}
+
+{% block content %}
+{% set nav_items = [
+  {'label': 'Dashboard', 'endpoint': 'main.dashboard', 'match': 'main.'},
+  {'label': 'Courses',   'endpoint': 'courses.index',  'match': 'courses.'},
+  {'label': 'Schedule',  'endpoint': 'schedule.index', 'match': 'schedule.'},
+  {'label': 'Tasks',     'endpoint': 'tasks.index',    'match': 'tasks.'},
+  {'label': 'Timer',     'endpoint': 'timer.index',    'match': 'timer.'},
+  {'label': 'Quizzes',   'endpoint': 'quizzes.index',  'match': 'quizzes.'},
+  {'label': 'Analytics', 'endpoint': 'analytics.index','match': 'analytics.'}
+] %}
+
+<header class="app-nav">
+  <nav class="navbar navbar-expand-md">
+    <div class="container app-nav-inner">
+      {{ ui.brand(url_for('main.dashboard')) }}
+
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+              data-bs-target="#appNav" aria-controls="appNav"
+              aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="appNav">
+        <ul class="navbar-nav app-tabs">
+          {% for item in nav_items %}
+            {% set active = request.endpoint and request.endpoint.startswith(item.match) %}
+            <li class="nav-item">
+              <a class="nav-link{% if active %} active{% endif %}"
+                 href="{{ url_for(item.endpoint) }}"
+                 {% if active %}aria-current="page"{% endif %}>{{ item.label }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+
+        <div class="app-nav-right">
+          <div class="dropdown">
+            <button class="profile-btn" type="button" data-bs-toggle="dropdown"
+                    aria-expanded="false" aria-label="Profile and theme settings">
+              <span class="avatar avatar-sm">{{ current_user.initials }}</span>
+              <span class="profile-name d-none d-lg-inline">{{ current_user.full_name.split()[0] }}</span>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+
+            <ul class="dropdown-menu dropdown-menu-end profile-menu">
+              <li class="dropdown-header">
+                <span class="d-block profile-menu-name">{{ current_user.full_name }}</span>
+                <span class="profile-menu-email">{{ current_user.email }}</span>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li><h6 class="dropdown-header">Color theme</h6></li>
+              {% for theme in THEMES %}
+                <li>
+                  <form method="post" action="{{ url_for('settings.theme') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="theme" value="{{ theme.id }}">
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <button type="submit"
+                            class="theme-option{% if current_user.theme == theme.id %} is-active{% endif %}">
+                      <span class="theme-swatch" style="background: {{ theme.swatch }}"></span>
+                      <span class="theme-option-name">{{ theme.name }}</span>
+                      {% if current_user.theme == theme.id %}
+                        <i class="bi bi-check2 ms-auto" aria-hidden="true"></i>
+                      {% endif %}
+                    </button>
+                  </form>
+                </li>
+              {% endfor %}
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <a class="dropdown-item" href="{{ url_for('timer.index') }}#audio">
+                  <i class="bi bi-volume-up me-2" aria-hidden="true"></i>Timer audio
+                </a>
+              </li>
+              <li>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="dropdown-item">
+                    <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Log out
+                  </button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main class="app-content">
+  {{ ui.flashes() }}
+  {% block page %}{% endblock %}
+</main>
+
+<a class="timer-widget" id="timerWidget" href="{{ url_for('timer.index') }}" hidden>
+  <span class="timer-widget-dot" id="widgetDot" aria-hidden="true"></span>
+  <span class="timer-widget-phase" id="widgetPhase">Study</span>
+  <span class="timer-widget-time" id="widgetTime">25:00</span>
+</a>
+{% endblock %}

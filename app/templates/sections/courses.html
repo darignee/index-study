@@ -1,0 +1,92 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Courses &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Courses</h1>
+    <p class="page-subtitle">Your enrolled courses, materials and study history.</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
+          data-bs-target="#addCourse" aria-expanded="false" aria-controls="addCourse">
+    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add course
+  </button>
+</div>
+
+<div class="collapse mb-4" id="addCourse">
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="panel-title mb-3">New course</h2>
+      <form method="post" action="{{ url_for('courses.create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="course-name">Course name</label>
+            <input class="form-control" id="course-name" name="name"
+                   placeholder="Data Structures and Algorithms" maxlength="120" required>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="course-code">Course code</label>
+            <input class="form-control" id="course-code" name="code"
+                   placeholder="CS 201" maxlength="30" required>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Accent color</label>
+            <div class="color-options">
+              {% for color in COURSE_COLORS %}
+                <label class="color-option" title="{{ color.name }}">
+                  <input type="radio" name="color" value="{{ color.id }}"
+                         {% if loop.first %}checked{% endif %}>
+                  <span style="background: {{ color.id }}"></span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-primary" type="submit">Add course</button>
+          <button class="btn btn-outline-dark" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#addCourse">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if courses %}
+  <div class="row g-3">
+    {% for course in courses %}
+      {% set s = stats[course.id] %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <a class="course-card" href="{{ url_for('courses.detail', course_id=course.id) }}">
+          <span class="course-card-bar" style="background: {{ course.color }}"></span>
+          <div class="course-card-body">
+            <div class="course-card-top">
+              <span class="course-code">{{ course.code }}</span>
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </div>
+            <h2 class="course-name">{{ course.name }}</h2>
+            <div class="course-meta">
+              <span><i class="bi bi-folder2-open" aria-hidden="true"></i> {{ s.resources }} resource{{ '' if s.resources == 1 else 's' }}</span>
+              <span><i class="bi bi-check2-square" aria-hidden="true"></i> {{ s.open_tasks }} open</span>
+              <span><i class="bi bi-stopwatch" aria-hidden="true"></i> {{ s.minutes_label }}</span>
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-journal-bookmark",
+        "No courses yet",
+        "Add your first course to attach modules, resources, tasks and study sessions to it."
+      ) }}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

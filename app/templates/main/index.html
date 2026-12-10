@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Index &middot; Your academic life, organized{% endblock %}
+{% block body_class %}landing-body{% endblock %}
+
+{% block content %}
+<header class="landing-nav">
+  <div class="container d-flex align-items-center justify-content-between">
+    {{ ui.brand(url_for('main.index')) }}
+    <nav class="d-flex align-items-center gap-2 gap-sm-3" aria-label="Account">
+      <a class="nav-quiet" href="{{ url_for('auth.login') }}">Log in</a>
+      <a class="btn btn-primary btn-sm px-3" href="{{ url_for('auth.register') }}">Get started</a>
+    </nav>
+  </div>
+</header>
+
+<div class="container mt-3">{{ ui.flashes() }}</div>
+
+<main class="landing-main">
+  <section class="landing-hero container">
+    <div class="hero-inner">
+      <p class="eyebrow">Academic workspace</p>
+      <h1 class="hero-title">Your academic life,<br>in one index.</h1>
+      <p class="hero-sub">
+        Organize your courses, manage your tasks, track your study time, and stay on
+        top of your academic goals in one workspace.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary px-4 py-2" href="{{ url_for('auth.register') }}">
+          Create your account
+        </a>
+        <a class="btn btn-outline-dark px-4 py-2" href="{{ url_for('auth.login') }}">
+          Log in
+        </a>
+      </div>
+      <p class="hero-note">Free &middot; Private &middot; No setup required</p>
+    </div>
+  </section>
+
+  <section class="landing-benefits container">
+    <div class="benefit-row">
+      <div class="benefit">
+        <i class="bi bi-journal-check" aria-hidden="true"></i>
+        <div>
+          <h2>Organize your academic life</h2>
+          <p>Courses, resources and schedules in one place.</p>
+        </div>
+      </div>
+      <div class="benefit">
+        <i class="bi bi-stopwatch" aria-hidden="true"></i>
+        <div>
+          <h2>Stay focused and productive</h2>
+          <p>Pomodoro sessions with a study streak to keep.</p>
+        </div>
+      </div>
+      <div class="benefit">
+        <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+        <div>
+          <h2>Track your progress</h2>
+          <p>Weekly analytics built from the hours you actually study.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="landing-footer">
+  <div class="container d-flex flex-column flex-sm-row justify-content-between gap-2">
+    <span class="small text-muted">&copy; 2026 Index &middot; Academic workspace</span>
+    <span class="small text-muted">Built with Flask &amp; SQLite</span>
+  </div>
+</footer>
+{% endblock %}

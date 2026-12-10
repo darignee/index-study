@@ -1,0 +1,233 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Analytics &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Analytics</h1>
+    <p class="page-subtitle">
+      {{ data.week_start.strftime('%b %d') }} – {{ data.week_end.strftime('%b %d, %Y') }}
+      {% if data.is_current %}· This week{% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('analytics.index', week=data.prev_week) }}"
+       aria-label="Previous week">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+    </a>
+    {% if not data.is_current %}
+      <a class="btn btn-outline-dark btn-sm" href="{{ url_for('analytics.index') }}">This week</a>
+    {% endif %}
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('analytics.index', week=data.next_week) }}"
+       aria-label="Next week">
+      <i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Total study time</p>
+        <p class="stat-value">{{ data.total_label }}</p>
+        <p class="stat-note">{{ data.sessions }} completed session{{ '' if data.sessions == 1 else 's' }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Daily average</p>
+        <p class="stat-value">{{ data.average_label }}</p>
+        <p class="stat-note">Across all seven days</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Most productive day</p>
+        <p class="stat-value">{{ data.best_day or '—' }}</p>
+        <p class="stat-note">
+          {% if data.best_day %}{{ data.best_label }} studied{% else %}No sessions this week{% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Consistency</p>
+        <p class="stat-value">{{ data.consistency_percent }}%</p>
+        <p class="stat-note">{{ data.studied_days }} of 7 days studied</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-12 col-xl-8">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Study hours this week</h2>
+          <span class="panel-hint">Daily total</span>
+        </div>
+
+        <div class="chart" role="img"
+             aria-label="Daily study minutes for the week of {{ data.week_start.strftime('%B %d') }}">
+          {% for day in data.days %}
+            <div class="chart-col{% if day.minutes == 0 %} is-empty{% endif %}{% if data.is_current and loop.index0 == data.today_index %} is-today{% endif %}">
+              <span class="chart-value">{% if day.minutes %}{{ day.label }}{% endif %}</span>
+              <div class="chart-bar-track">
+                <span class="chart-bar"
+                      style="height: {{ (day.minutes / data.max_minutes * 100)|round|int if day.minutes else 0 }}%"></span>
+              </div>
+              <span class="chart-label">{{ day.short }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Weekly goal</h2>
+          <span class="panel-hint">{{ data.goal_label }}</span>
+        </div>
+
+        <p class="stat-value">{{ data.total_label }}</p>
+        <p class="stat-note mb-3">
+          {{ data.goal_percent }}% of {{ data.goal_label }}
+          {% if data.goal_remaining %}· {{ (data.goal_remaining // 60) }}h {{ data.goal_remaining % 60 }}m to go{% endif %}
+        </p>
+
+        <div class="goal-track" aria-hidden="true">
+          <div class="goal-fill" style="width: {{ data.goal_percent }}%"></div>
+        </div>
+
+        <hr class="panel-divider">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="panel-hint">Current streak</span>
+          <span class="d-inline-flex align-items-center gap-1">
+            <i class="bi bi-fire fire-icon{% if overview.goal_reached %} is-lit{% endif %}"
+               aria-hidden="true"></i>
+            <strong class="small">{{ overview.current_streak }} day{{ '' if overview.current_streak == 1 else 's' }}</strong>
+          </span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="panel-hint">Longest streak</span>
+          <span class="small fw-semibold">{{ overview.longest_streak }} day{{ '' if overview.longest_streak == 1 else 's' }}</span>
+        </div>
+
+        <form method="post" action="{{ url_for('settings.goal') }}" class="mt-4">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('analytics.index') }}">
+          <label class="form-label" for="weeklyGoal">Weekly goal (hours)</label>
+          <div class="input-group input-group-sm">
+            <input class="form-control" id="weeklyGoal" type="number"
+                   name="weekly_goal_hours" min="1" max="168" step="0.5"
+                   value="{{ '%g'|format(current_user.weekly_goal_hours) }}">
+            <button class="btn btn-outline-dark" type="submit">Update</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Daily breakdown</h2>
+          <span class="panel-hint">{{ data.studied_days }} active day{{ '' if data.studied_days == 1 else 's' }}</span>
+        </div>
+
+        <table class="daily-table">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Date</th>
+              <th scope="col">Studied</th>
+              <th scope="col" class="text-end">Goal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for day in data.days %}
+              <tr>
+                <th scope="row" class="fw-semibold">{{ day.name }}</th>
+                <td>{{ day.date.strftime('%b %d') }}</td>
+                <td>{{ day.label if day.minutes else '—' }}</td>
+                <td class="text-end">
+                  {% if day.minutes >= 60 %}
+                    <span class="priority priority-low"><span class="priority-dot"></span>Met</span>
+                  {% elif day.minutes > 0 %}
+                    <span class="priority priority-medium"><span class="priority-dot"></span>{{ day.minutes }}m</span>
+                  {% else %}
+                    <span class="panel-hint">Off</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Consistency</h2>
+          <span class="panel-hint">1 hour = a qualifying day</span>
+        </div>
+
+        <p class="stat-value">{{ data.qualifying_days }} / 7</p>
+        <p class="stat-note">days reached the daily one-hour goal</p>
+
+        <div class="goal-track mt-3 mb-4" aria-hidden="true">
+          <div class="goal-fill" style="width: {{ data.qualifying_days / 7 * 100|round|int }}%"></div>
+        </div>
+
+        <div class="plain-list">
+          <div class="plain-row">
+            <div class="plain-body">
+              <p class="plain-title">Completed sessions</p>
+              <p class="plain-meta">Saved from the timer</p>
+            </div>
+            <span class="plain-side">{{ data.sessions }}</span>
+          </div>
+          <div class="plain-row">
+            <div class="plain-body">
+              <p class="plain-title">Total study time</p>
+              <p class="plain-meta">This calendar week</p>
+            </div>
+            <span class="plain-side">{{ data.total_label }}</span>
+          </div>
+          <div class="plain-row">
+            <div class="plain-body">
+              <p class="plain-title">Average per active day</p>
+              <p class="plain-meta">Across days with study time</p>
+            </div>
+            <span class="plain-side">
+              {% if data.studied_days %}
+                {{ format_minutes((data.total_minutes / data.studied_days)|round|int) }}
+              {% else %}—{% endif %}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

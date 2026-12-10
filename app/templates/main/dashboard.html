@@ -1,0 +1,142 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Dashboard &middot; Index{% endblock %}
+
+{% block page %}
+{% set next_class = upcoming[0] if upcoming else None %}
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Welcome back, {{ current_user.full_name.split()[0] }}</h1>
+    <p class="page-subtitle">{{ today }}</p>
+  </div>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('timer.index') }}">
+    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start studying
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Study time today</p>
+        <p class="stat-value d-flex align-items-center gap-2">
+          {{ overview.today_label }}
+          <i class="bi bi-fire fire-icon{% if overview.goal_reached %} is-lit{% endif %}"
+             id="fireIcon" title="Lights up after one hour of study" aria-hidden="true"></i>
+        </p>
+        <p class="stat-note">
+          {% if overview.goal_reached %}
+            Daily goal reached &middot; streak updated
+          {% else %}
+            {{ overview.goal_minutes }}m goal &middot; {{ overview.goal_percent }}% complete
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Pending tasks</p>
+        <p class="stat-value">{{ pending_count }}</p>
+        <p class="stat-note">
+          <a href="{{ url_for('tasks.index') }}">Open task list</a>
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <p class="stat-label">Current streak</p>
+        <p class="stat-value">{{ overview.current_streak }} day{{ '' if overview.current_streak == 1 else 's' }}</p>
+        <p class="stat-note">
+          {% if overview.current_streak >= 3 %}
+            Qualified &middot; longest {{ overview.longest_streak }}
+          {% else %}
+            Keep 1h/day for 3 days to qualify
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Upcoming classes</h2>
+          <a class="panel-link" href="{{ url_for('schedule.index') }}">Schedule</a>
+        </div>
+
+        {% if upcoming %}
+          <ul class="plain-list">
+            {% for item in upcoming %}
+              <li class="plain-row">
+                <span class="course-bar" style="--course-color: {{ item.entry.course.color }}"></span>
+                <div class="plain-body">
+                  <p class="plain-title">{{ item.entry.course.code }} &middot; {{ item.entry.course.name }}</p>
+                  <p class="plain-meta">
+                    {{ item.starts_at.strftime('%A, %H:%M') }}
+                    {% if item.entry.room %}&middot; {{ item.entry.room }}{% endif %}
+                  </p>
+                </div>
+                <span class="plain-side">{{ format_until(item.minutes_until) }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-mini">
+            <i class="bi bi-calendar3" aria-hidden="true"></i>
+            <p class="empty-mini-title">No classes scheduled</p>
+            <p class="empty-mini-text">
+              Add your weekly timetable in
+              <a href="{{ url_for('schedule.index') }}">Schedule</a>.
+            </p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Pending tasks</h2>
+          <a class="panel-link" href="{{ url_for('tasks.index') }}">All tasks</a>
+        </div>
+
+        {% if pending %}
+          <ul class="plain-list">
+            {% for task in pending %}
+              <li class="plain-row">
+                <span class="priority-dot priority-{{ task.priority }}" aria-hidden="true"></span>
+                <div class="plain-body">
+                  <p class="plain-title">{{ task.title }}</p>
+                  <p class="plain-meta">
+                    {% if task.course %}{{ task.course.code }} &middot; {% endif %}
+                    {% if task.deadline %}{{ task.deadline.strftime('%b %d, %H:%M') }}{% else %}No deadline{% endif %}
+                  </p>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-mini">
+            <i class="bi bi-check2-square" aria-hidden="true"></i>
+            <p class="empty-mini-title">Nothing pending</p>
+            <p class="empty-mini-text">
+              Add assignments and deadlines in <a href="{{ url_for('tasks.index') }}">Tasks</a>.
+            </p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

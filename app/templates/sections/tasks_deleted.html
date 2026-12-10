@@ -1,0 +1,87 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Recently Deleted &middot; Tasks &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('tasks.index') }}">Tasks</a>
+  <span aria-hidden="true">/</span>
+  <span>Recently deleted</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Recently deleted</h1>
+    <p class="page-subtitle">Deleted tasks stay here until you restore or remove them permanently.</p>
+  </div>
+  {% if tasks %}
+    <form method="post" action="{{ url_for('tasks.purge_all') }}"
+          data-confirm="Permanently delete all {{ tasks|length }} task(s) in Recently Deleted? This cannot be undone.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-dark btn-sm" type="submit">
+        <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete all
+      </button>
+    </form>
+  {% endif %}
+</div>
+
+{% if tasks %}
+  <div class="card">
+    <ul class="task-list">
+      {% for task in tasks %}
+        <li class="task-item is-deleted">
+          <span class="task-check is-static" aria-hidden="true">
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </span>
+
+          <div class="task-main">
+            <div class="task-line">
+              <p class="task-title">{{ task.title }}</p>
+              {{ ui.priority_badge(task.priority) }}
+              {% if task.course %}{{ ui.course_chip(task.course) }}{% endif %}
+            </div>
+            {% if task.description %}
+              <p class="task-desc">{{ task.description }}</p>
+            {% endif %}
+            <div class="task-meta">
+              {{ ui.deadline_label(task, now) }}
+              <span class="deadline is-deleted-at">
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+                Deleted {{ task.deleted_at.strftime('%b %d, %Y · %H:%M') }}
+              </span>
+            </div>
+          </div>
+
+          <div class="task-actions">
+            <form method="post" action="{{ url_for('tasks.restore', task_id=task.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-dark btn-sm" type="submit">
+                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore
+              </button>
+            </form>
+            <form method="post" action="{{ url_for('tasks.purge', task_id=task.id) }}"
+                  data-confirm="Permanently delete “{{ task.title }}”? This cannot be undone.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-btn" type="submit" title="Delete permanently"
+                      aria-label="Delete permanently">
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+              </button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-trash3",
+        "Recently Deleted is empty",
+        "Tasks you delete will appear here with the date they were removed, ready to restore."
+      ) }}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

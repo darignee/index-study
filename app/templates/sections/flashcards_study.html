@@ -1,0 +1,185 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Flashcards &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('quizzes.index') }}">Quizzes</a>
+  <span aria-hidden="true">/</span>
+  <span>Flashcards</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Flashcards</h1>
+    <p class="page-subtitle">
+      {% if course %}{{ course.code }} · {{ course.name }}{% else %}All courses{% endif %}
+    </p>
+  </div>
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label class="form-label mb-0" for="card-course-filter">Course</label>
+    <select class="form-select form-select-sm" id="card-course-filter" name="course_id"
+            onchange="this.form.submit()">
+      <option value="">All courses</option>
+      {% for option in courses %}
+        <option value="{{ option.id }}" {% if course and course.id == option.id %}selected{% endif %}>
+          {{ option.code }}
+        </option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+{% if cards %}
+  <div class="card flashcard-stage mb-4">
+    <div class="card-body p-4 p-lg-5">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <span class="panel-hint" id="cardCounter">Card 1 of {{ cards|length }}</span>
+        <span class="panel-hint">Click the card to flip</span>
+      </div>
+
+      <div class="flashcard" id="flashcard" tabindex="0" role="button"
+           aria-label="Flashcard. Click or press Enter to reveal the answer.">
+        <div class="flashcard-inner">
+          <div class="flashcard-face flashcard-front">
+            <span class="flashcard-label">Question</span>
+            <p class="flashcard-text" id="cardFront">{{ cards[0].front }}</p>
+          </div>
+          <div class="flashcard-face flashcard-back">
+            <span class="flashcard-label">Answer</span>
+            <p class="flashcard-text" id="cardBack">{{ cards[0].back }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-center gap-2 mt-4">
+        <button class="btn btn-outline-dark" id="cardPrev" type="button">
+          <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Previous
+        </button>
+        <button class="btn btn-primary" id="cardNext" type="button">
+          Next<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    {% if course %}
+      <div class="col-12 col-lg-4">
+        <div class="card panel h-100">
+          <div class="card-body p-4">
+            <h2 class="panel-title mb-3">Add a card</h2>
+            <form method="post" action="{{ url_for('quizzes.create_card') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="course_id" value="{{ course.id }}">
+              <div class="mb-3">
+                <label class="form-label" for="card-front">Question</label>
+                <textarea class="form-control" id="card-front" name="front" rows="2" required
+                          maxlength="4000"></textarea>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="card-back">Answer</label>
+                <textarea class="form-control" id="card-back" name="back" rows="2" required
+                          maxlength="4000"></textarea>
+              </div>
+              <button class="btn btn-primary w-100" type="submit">Add card</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="col-12 {% if course %}col-lg-8{% endif %}">
+      <div class="card panel">
+        <div class="card-body p-4">
+          <div class="panel-head">
+            <h2 class="panel-title">All cards</h2>
+            <span class="panel-hint">{{ cards|length }} total</span>
+          </div>
+          <ul class="card-list">
+            {% for card in cards %}
+              <li class="card-list-row">
+                <div class="card-list-body">
+                  <p class="card-q">{{ card.front }}</p>
+                  <p class="card-a">{{ card.back }}</p>
+                  <p class="plain-meta">{{ card.course.code }}</p>
+                </div>
+                <div class="task-actions">
+                  <button class="icon-btn" type="button" data-bs-toggle="collapse"
+                          data-bs-target="#editCard{{ card.id }}" title="Edit card" aria-label="Edit card">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                  </button>
+                  <form method="post" action="{{ url_for('quizzes.delete_card', card_id=card.id) }}"
+                        data-confirm="Delete this flashcard?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="icon-btn" type="submit" title="Delete card" aria-label="Delete card">
+                      <i class="bi bi-trash3" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                </div>
+                <div class="collapse card-edit" id="editCard{{ card.id }}">
+                  <form method="post" action="{{ url_for('quizzes.edit_card', card_id=card.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <textarea class="form-control form-control-sm mb-2" name="front" rows="2"
+                              required aria-label="Question">{{ card.front }}</textarea>
+                    <textarea class="form-control form-control-sm mb-2" name="back" rows="2"
+                              required aria-label="Answer">{{ card.back }}</textarea>
+                    <button class="btn btn-primary btn-sm" type="submit">Save</button>
+                  </form>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if not course %}
+    <p class="empty-inline mt-3">Choose a course above to add new cards to it.</p>
+  {% endif %}
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-layers",
+        "No flashcards yet",
+        "Pick a course and add your first question-and-answer card to start reviewing."
+      ) }}
+    </div>
+  </div>
+
+  {% if course %}
+    <div class="card panel mt-4">
+      <div class="card-body p-4">
+        <h2 class="panel-title mb-3">Add the first card</h2>
+        <form method="post" action="{{ url_for('quizzes.create_card') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="course_id" value="{{ course.id }}">
+          <div class="row g-2">
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="first-front">Question</label>
+              <textarea class="form-control" id="first-front" name="front" rows="2" required></textarea>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="first-back">Answer</label>
+              <textarea class="form-control" id="first-back" name="back" rows="2" required></textarea>
+            </div>
+          </div>
+          <button class="btn btn-primary mt-3" type="submit">Add card</button>
+        </form>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if cards %}
+  <script>
+    window.FLASHCARDS = {{ cards|map(attribute='front')|list|tojson }};
+    window.FLASHCARD_BACKS = {{ cards|map(attribute='back')|list|tojson }};
+  </script>
+{% endif %}
+{% endblock %}

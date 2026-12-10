@@ -1,0 +1,91 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Quiz result &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('quizzes.index') }}">Quizzes</a>
+  <span aria-hidden="true">/</span>
+  <a href="{{ url_for('quizzes.attempts') }}">History</a>
+  <span aria-hidden="true">/</span>
+  <span>Result</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">{{ attempt.quiz.title }}</h1>
+    <p class="page-subtitle">
+      {{ attempt.quiz.course.code }} · {{ attempt.completed_at.strftime('%B %d, %Y · %H:%M') }}
+      {% if attempt.duration_seconds is not none %}
+        · Completed in {{ attempt.duration_seconds // 60 }}m {{ attempt.duration_seconds % 60 }}s
+      {% endif %}
+    </p>
+  </div>
+  <span class="score-pill">
+    {{ attempt.score }}/{{ attempt.total }}
+    {% if attempt.total %}
+      · {{ (attempt.score / attempt.total * 100)|round|int }}%
+    {% endif %}
+  </span>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Answer review</h2>
+          <span class="panel-hint">Correct answers highlighted</span>
+        </div>
+
+        {% for row in rows %}
+          <div class="quiz-result-row">
+            <p class="quiz-result-prompt">{{ loop.index }}. {{ row.question.prompt }}</p>
+            {% if row.chosen is not none %}
+              <p class="quiz-answer-line{% if row.correct %} is-good{% else %} is-bad{% endif %}">
+                <i class="bi {{ 'bi-check2-circle' if row.correct else 'bi-x-circle' }}" aria-hidden="true"></i>
+                Your answer: {{ row.question.options[row.chosen] }}
+              </p>
+            {% else %}
+              <p class="quiz-answer-line is-bad">
+                <i class="bi bi-dash-circle" aria-hidden="true"></i>
+                No answer selected
+              </p>
+            {% endif %}
+            {% if not row.correct %}
+              <p class="quiz-answer-line is-good">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                Correct answer: {{ row.question.options[row.question.correct_index] }}
+              </p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <h2 class="panel-title mb-3">Keep going</h2>
+        <p class="empty-inline">
+          Retake the quiz to improve your score, or review the flashcards for this course.
+        </p>
+        <div class="d-grid gap-2 mt-3">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('quizzes.take', quiz_id=attempt.quiz.id) }}">
+            Retake quiz
+          </a>
+          <a class="btn btn-outline-dark btn-sm"
+             href="{{ url_for('quizzes.flashcards', course_id=attempt.quiz.course.id) }}">
+            Review flashcards
+          </a>
+          <a class="btn btn-outline-dark btn-sm" href="{{ url_for('quizzes.attempts') }}">
+            All results
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

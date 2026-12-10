@@ -1,0 +1,86 @@
+{% set back = url_for('tasks.index', course_id=selected_course.id if selected_course else None) %}
+<li class="task-item{% if task.completed %} is-done{% endif %}">
+  <form method="post" action="{{ url_for('tasks.complete', task_id=task.id) }}" class="task-check-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ back }}">
+    <button class="task-check" type="submit"
+            aria-label="{{ 'Reopen' if task.completed else 'Complete' }} {{ task.title }}">
+      {% if task.completed %}<i class="bi bi-check-lg" aria-hidden="true"></i>{% endif %}
+    </button>
+  </form>
+
+  <div class="task-main">
+    <div class="task-line">
+      <p class="task-title">{{ task.title }}</p>
+      {{ ui.priority_badge(task.priority) }}
+      {% if task.course %}{{ ui.course_chip(task.course) }}{% endif %}
+    </div>
+
+    {% if task.description %}
+      <p class="task-desc">{{ task.description }}</p>
+    {% endif %}
+
+    <div class="task-meta">
+      {{ ui.deadline_label(task, now) }}
+      {% if task.completed and task.completed_at %}
+        <span class="deadline">Completed {{ task.completed_at.strftime('%b %d, %H:%M') }}</span>
+      {% endif %}
+    </div>
+
+    <div class="collapse task-edit" id="editTask{{ task.id }}">
+      <form method="post" action="{{ url_for('tasks.edit', task_id=task.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ back }}">
+        <div class="row g-2">
+          <div class="col-12">
+            <input class="form-control form-control-sm" name="title"
+                   value="{{ task.title }}" maxlength="200" required aria-label="Task title">
+          </div>
+          <div class="col-6">
+            <select class="form-select form-select-sm" name="course_id" aria-label="Course">
+              <option value="">No course</option>
+              {% for course in courses %}
+                <option value="{{ course.id }}" {% if task.course_id == course.id %}selected{% endif %}>
+                  {{ course.code }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <select class="form-select form-select-sm" name="priority" aria-label="Priority">
+              <option value="high" {% if task.priority == 'high' %}selected{% endif %}>High — red</option>
+              <option value="medium" {% if task.priority == 'medium' %}selected{% endif %}>Medium — orange</option>
+              <option value="low" {% if task.priority == 'low' %}selected{% endif %}>Low — green</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <input class="form-control form-control-sm" type="datetime-local" name="deadline"
+                   value="{{ task.deadline.strftime('%Y-%m-%dT%H:%M') if task.deadline else '' }}"
+                   aria-label="Deadline">
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <input class="form-control form-control-sm" name="description"
+                   value="{{ task.description or '' }}" placeholder="Description"
+                   maxlength="5000" aria-label="Description">
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="task-actions">
+    <button class="icon-btn" type="button" data-bs-toggle="collapse"
+            data-bs-target="#editTask{{ task.id }}" title="Edit task" aria-label="Edit task">
+      <i class="bi bi-pencil" aria-hidden="true"></i>
+    </button>
+    <form method="post" action="{{ url_for('tasks.delete', task_id=task.id) }}"
+          data-confirm="Move “{{ task.title }}” to Recently Deleted?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ back }}">
+      <button class="icon-btn" type="submit" title="Delete task" aria-label="Delete task">
+        <i class="bi bi-trash3" aria-hidden="true"></i>
+      </button>
+    </form>
+  </div>
+</li>

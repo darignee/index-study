@@ -1,0 +1,62 @@
+{% extends "auth/_layout.html" %}
+
+{% block title %}Create account &middot; Index{% endblock %}
+
+{% block auth_content %}
+<p class="eyebrow">Get started</p>
+<h1 class="auth-title">Create your account</h1>
+<p class="auth-subtitle">One workspace for every part of your studies.</p>
+
+<form method="post" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="mb-3">
+    <label for="full_name" class="form-label">Full name</label>
+    <input type="text" class="form-control {% if errors.full_name %}is-invalid{% endif %}"
+           id="full_name" name="full_name" value="{{ form.full_name }}"
+           autocomplete="name" maxlength="120" required autofocus>
+    {% if errors.full_name %}
+      <div class="invalid-feedback">{{ errors.full_name }}</div>
+    {% endif %}
+  </div>
+
+  <div class="mb-3">
+    <label for="email" class="form-label">Email address</label>
+    <input type="email" class="form-control {% if errors.email %}is-invalid{% endif %}"
+           id="email" name="email" value="{{ form.email }}"
+           autocomplete="email" maxlength="255" required>
+    {% if errors.email %}
+      <div class="invalid-feedback">{{ errors.email }}</div>
+    {% endif %}
+  </div>
+
+  <div class="mb-3">
+    <label for="password" class="form-label">Password</label>
+    <input type="password" class="form-control {% if errors.password %}is-invalid{% endif %}"
+           id="password" name="password" autocomplete="new-password" required>
+    {% if errors.password %}
+      <div class="invalid-feedback">{{ errors.password }}</div>
+    {% else %}
+      <div class="form-text">At least 8 characters.</div>
+    {% endif %}
+  </div>
+
+  <div class="mb-4">
+    <label for="confirm_password" class="form-label">Confirm password</label>
+    <input type="password"
+           class="form-control {% if errors.confirm_password %}is-invalid{% endif %}"
+           id="confirm_password" name="confirm_password"
+           autocomplete="new-password" required>
+    {% if errors.confirm_password %}
+      <div class="invalid-feedback">{{ errors.confirm_password }}</div>
+    {% endif %}
+  </div>
+
+  <button type="submit" class="btn btn-primary w-100 py-2">Create account</button>
+</form>
+
+<p class="auth-alt">
+  Already have an account?
+  <a href="{{ url_for('auth.login') }}">Log in</a>
+</p>
+{% endblock %}

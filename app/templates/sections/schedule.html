@@ -1,0 +1,225 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Schedule &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Schedule</h1>
+    <p class="page-subtitle">Your weekly timetable and upcoming classes.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-dark btn-sm" id="enableReminders" type="button">
+      <i class="bi bi-bell me-1" aria-hidden="true"></i>Class reminders
+    </button>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
+            data-bs-target="#addClass" aria-expanded="false" aria-controls="addClass">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add class
+    </button>
+  </div>
+</div>
+
+<div class="collapse mb-4" id="addClass">
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="panel-title mb-3">New class</h2>
+      {% if courses %}
+        <form method="post" action="{{ url_for('schedule.create') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-12 col-md-4">
+              <label class="form-label" for="class-course">Course</label>
+              <select class="form-select" id="class-course" name="course_id" required>
+                {% for course in courses %}
+                  <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label" for="class-day">Day</label>
+              <select class="form-select" id="class-day" name="day_of_week" required>
+                {% for name in day_names %}
+                  <option value="{{ loop.index0 }}" {% if loop.index0 == today_index %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-3 col-md-2">
+              <label class="form-label" for="class-start">Start</label>
+              <input class="form-control" id="class-start" type="time" name="start_time" required>
+            </div>
+            <div class="col-3 col-md-2">
+              <label class="form-label" for="class-end">End</label>
+              <input class="form-control" id="class-end" type="time" name="end_time" required>
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label" for="class-instructor">Instructor</label>
+              <input class="form-control" id="class-instructor" name="instructor"
+                     placeholder="Prof. Reyes" maxlength="120">
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label" for="class-room">Classroom</label>
+              <input class="form-control" id="class-room" name="room"
+                     placeholder="Room 204" maxlength="120">
+            </div>
+          </div>
+          <button class="btn btn-primary mt-4" type="submit">Add class</button>
+        </form>
+      {% else %}
+        <p class="empty-inline mb-0">
+          Create a course first so classes have somewhere to belong.
+          <a href="{{ url_for('courses.index') }}">Go to Courses</a>.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if upcoming %}
+  <div class="card panel mb-4">
+    <div class="card-body p-4">
+      <div class="panel-head">
+        <h2 class="panel-title">Up next</h2>
+        <span class="panel-hint">{{ class_count }} classes each week</span>
+      </div>
+      <ul class="plain-list">
+        {% for item in upcoming %}
+          <li class="plain-row">
+            <span class="course-bar" style="--course-color: {{ item.entry.course.color }}"></span>
+            <div class="plain-body">
+              <p class="plain-title">{{ item.entry.course.code }} · {{ item.entry.course.name }}</p>
+              <p class="plain-meta">
+                {{ item.starts_at.strftime('%A, %H:%M') }}
+                {% if item.entry.room %}&middot; {{ item.entry.room }}{% endif %}
+                {% if item.entry.instructor %}&middot; {{ item.entry.instructor }}{% endif %}
+              </p>
+            </div>
+            <span class="plain-side">{{ format_until(item.minutes_until) }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% endif %}
+
+<div class="card">
+  <div class="card-body p-3 p-lg-4">
+    <div class="week-grid">
+      {% for day in range(7) %}
+        <div class="week-col{% if day == today_index %} is-today{% endif %}">
+          <div class="week-col-head">
+            <span class="week-day">{{ day_names[day][:3] }}</span>
+            {% if day == today_index %}<span class="week-today">Today</span>{% endif %}
+          </div>
+
+          {% for entry in grid[day] %}
+            <article class="class-card" style="--course-color: {{ entry.course.color }}">
+              <span class="class-card-bar" aria-hidden="true"></span>
+              <div class="class-card-body">
+                <p class="class-code">{{ entry.course.code }}</p>
+                <p class="class-name">{{ entry.course.name }}</p>
+                <p class="class-time">
+                  {{ entry.start_time.strftime('%H:%M') }}–{{ entry.end_time.strftime('%H:%M') }}
+                </p>
+                {% if entry.room or entry.instructor %}
+                  <p class="class-meta">
+                    {% if entry.room %}{{ entry.room }}{% endif %}
+                    {% if entry.room and entry.instructor %} · {% endif %}
+                    {% if entry.instructor %}{{ entry.instructor }}{% endif %}
+                  </p>
+                {% endif %}
+              </div>
+              <div class="class-actions">
+                <button class="icon-btn icon-btn-xs" data-bs-toggle="collapse"
+                        data-bs-target="#editClass{{ entry.id }}"
+                        aria-label="Edit class" title="Edit">
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+                <form method="post" action="{{ url_for('schedule.delete', entry_id=entry.id) }}"
+                      data-confirm="Remove {{ entry.course.code }} from {{ day_names[entry.day_of_week] }}?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="icon-btn icon-btn-xs" type="submit" title="Delete class" aria-label="Delete class">
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                  </button>
+                </form>
+              </div>
+            </article>
+
+            <div class="collapse class-edit" id="editClass{{ entry.id }}">
+              <form method="post" action="{{ url_for('schedule.edit', entry_id=entry.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select class="form-select form-select-sm mb-2" name="course_id" aria-label="Course">
+                  {% for course in courses %}
+                    <option value="{{ course.id }}" {% if course.id == entry.course_id %}selected{% endif %}>
+                      {{ course.code }}
+                    </option>
+                  {% endfor %}
+                </select>
+                <select class="form-select form-select-sm mb-2" name="day_of_week" aria-label="Day">
+                  {% for name in day_names %}
+                    <option value="{{ loop.index0 }}" {% if loop.index0 == entry.day_of_week %}selected{% endif %}>{{ name }}</option>
+                  {% endfor %}
+                </select>
+                <div class="d-flex gap-2 mb-2">
+                  <input class="form-control form-control-sm" type="time" name="start_time"
+                         value="{{ entry.start_time.strftime('%H:%M') }}" aria-label="Start time">
+                  <input class="form-control form-control-sm" type="time" name="end_time"
+                         value="{{ entry.end_time.strftime('%H:%M') }}" aria-label="End time">
+                </div>
+                <input class="form-control form-control-sm mb-2" name="instructor"
+                       value="{{ entry.instructor or '' }}" placeholder="Instructor" aria-label="Instructor">
+                <input class="form-control form-control-sm mb-2" name="room"
+                       value="{{ entry.room or '' }}" placeholder="Classroom" aria-label="Classroom">
+                <button class="btn btn-primary btn-sm w-100" type="submit">Save</button>
+              </form>
+            </div>
+          {% else %}
+            <p class="week-empty">No classes</p>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if not class_count %}
+  <p class="empty-inline mt-3">
+    Your timetable is empty. Use “Add class” to place your first course on the week.
+  </p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const classes = {{ today_classes|tojson }};
+    const button = document.getElementById('enableReminders');
+    if (!button) return;
+
+    button.addEventListener('click', async function () {
+      if (!('Notification' in window)) {
+        button.textContent = 'Notifications unavailable';
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        button.textContent = 'Reminders blocked';
+        return;
+      }
+      button.textContent = 'Reminders on';
+      const now = Date.now();
+      classes.forEach(function (item) {
+        const start = new Date(item.start).getTime();
+        const fireAt = start - 10 * 60 * 1000;
+        if (fireAt > now) {
+          setTimeout(function () {
+            new Notification('Class in 10 minutes', {
+              body: item.label + (item.room ? ' · ' + item.room : '')
+            });
+          }, fireAt - now);
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

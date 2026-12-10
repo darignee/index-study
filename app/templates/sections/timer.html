@@ -1,0 +1,245 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Timer &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Timer</h1>
+    <p class="page-subtitle">Pomodoro study sessions, daily hours and streaks.</p>
+  </div>
+  <div class="streak-chip">
+    <i class="bi bi-fire fire-icon{% if overview.goal_reached %} is-lit{% endif %}"
+       id="fireIcon" aria-hidden="true"></i>
+    <span><strong id="currentStreak">{{ overview.current_streak }}</strong> <span id="streakChipWord">day{{ '' if overview.current_streak == 1 else 's' }}</span> streak</span>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <div class="card timer-card">
+      <div class="card-body p-4 p-lg-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <span class="timer-phase" id="timerPhase">Study session</span>
+          <span class="timer-status" id="timerStatus">Ready</span>
+        </div>
+
+        <div class="timer-display" id="timerDisplay" role="timer" aria-live="off">25:00</div>
+
+        <div class="timer-progress" aria-hidden="true">
+          <div class="timer-progress-bar" id="timerProgressBar"></div>
+        </div>
+
+        <div class="row g-3 mt-4">
+          <div class="col-12 col-sm-6">
+            <label class="form-label" for="timerCourse">Course for this session</label>
+            <select class="form-select" id="timerCourse">
+              <option value="">No course</option>
+              {% for course in courses %}
+                <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label" for="studyMinutes">Study (min)</label>
+            <input class="form-control" id="studyMinutes" type="number" min="1" max="180" value="25">
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label" for="breakMinutes">Break (min)</label>
+            <input class="form-control" id="breakMinutes" type="number" min="0" max="60" value="5">
+          </div>
+        </div>
+
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" id="ambientEnable"
+                 {% if current_user.ambient_sound != 'none' %}checked{% endif %}>
+          <label class="form-check-label" for="ambientEnable">
+            Play background sound during the session
+          </label>
+        </div>
+
+        <div class="timer-actions mt-4">
+          <button class="btn btn-primary px-4 py-2" id="timerStart" type="button">
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start
+          </button>
+          <button class="btn btn-outline-dark px-4 py-2" id="timerReset" type="button">
+            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset
+          </button>
+        </div>
+
+        <p class="timer-note">
+          Only finished study sessions are saved. At zero, background sound stops first,
+          then your alarm plays.
+        </p>
+
+        {% if not courses %}
+          <p class="empty-inline mt-3 mb-0">
+            Tip: <a href="{{ url_for('courses.index') }}">create a course</a> to attach
+            sessions to a subject.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row g-3 mt-1">
+      <div class="col-6 col-md-4">
+        <div class="card stat-card h-100">
+          <div class="card-body">
+            <p class="stat-label">Today</p>
+            <p class="stat-value" id="todayStudy">{{ overview.today_label }}</p>
+            <p class="stat-note">{{ overview.goal_percent }}% of the 1h goal</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="card stat-card h-100">
+          <div class="card-body">
+            <p class="stat-label">Current streak</p>
+            <p class="stat-value"><span id="streakValue">{{ overview.current_streak }}</span> <span id="streakUnit">day{{ '' if overview.current_streak == 1 else 's' }}</span></p>
+            <p class="stat-note">
+              {% if overview.current_streak >= 3 %}Qualified{% else %}3 days to qualify{% endif %}
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="card stat-card h-100">
+          <div class="card-body">
+            <p class="stat-label">Longest streak</p>
+            <p class="stat-value"><span id="longestStreak">{{ overview.longest_streak }}</span> <span id="longestUnit">day{{ '' if overview.longest_streak == 1 else 's' }}</span></p>
+            <p class="stat-note">Personal best</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="card panel mb-4" id="audio">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Alarm and sound</h2>
+          <span class="panel-hint">Saved to your account</span>
+        </div>
+
+        <form method="post" action="{{ url_for('settings.audio') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('timer.index') }}">
+
+          <div class="mb-3">
+            <label class="form-label" for="alarmSound">Alarm sound</label>
+            <div class="input-group">
+              <select class="form-select" id="alarmSound" name="alarm_sound">
+                {% for alarm in ALARMS %}
+                  <option value="{{ alarm.id }}" {% if current_user.alarm_sound == alarm.id %}selected{% endif %}>
+                    {{ alarm.name }} — {{ alarm.note }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-outline-dark" type="button" id="previewAlarm">Preview</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between">
+              <label class="form-label" for="alarmVolume">Alarm volume</label>
+              <span class="range-value" id="alarmVolumeOut">{{ current_user.alarm_volume }}%</span>
+            </div>
+            <input class="form-range" type="range" id="alarmVolume" name="alarm_volume"
+                   min="0" max="100" step="5" value="{{ current_user.alarm_volume }}">
+          </div>
+
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="alarmMuted" name="alarm_muted"
+                   {% if current_user.alarm_muted %}checked{% endif %}>
+            <label class="form-check-label" for="alarmMuted">Mute the alarm</label>
+          </div>
+
+          <hr class="panel-divider">
+
+          <div class="mb-3">
+            <label class="form-label" for="ambientSound">Background sound</label>
+            <div class="input-group">
+              <select class="form-select" id="ambientSound" name="ambient_sound">
+                {% for ambient in AMBIENTS %}
+                  <option value="{{ ambient.id }}" {% if current_user.ambient_sound == ambient.id %}selected{% endif %}>
+                    {{ ambient.name }} — {{ ambient.note }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-outline-dark" type="button" id="previewAmbient">Preview</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between">
+              <label class="form-label" for="ambientVolume">Background volume</label>
+              <span class="range-value" id="ambientVolumeOut">{{ current_user.ambient_volume }}%</span>
+            </div>
+            <input class="form-range" type="range" id="ambientVolume" name="ambient_volume"
+                   min="0" max="100" step="5" value="{{ current_user.ambient_volume }}">
+          </div>
+
+          <button class="btn btn-primary w-100" type="submit">Save preferences</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Log study time manually</h2>
+        </div>
+        <form method="post" action="{{ url_for('timer.manual') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-5">
+              <label class="form-label" for="manualMinutes">Minutes</label>
+              <input class="form-control" id="manualMinutes" type="number"
+                     name="duration_minutes" min="1" max="1440" required>
+            </div>
+            <div class="col-7">
+              <label class="form-label" for="manualCourse">Course</label>
+              <select class="form-select" id="manualCourse" name="course_id">
+                <option value="">No course</option>
+                {% for course in courses %}
+                  <option value="{{ course.id }}">{{ course.code }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-outline-dark btn-sm mt-3" type="submit">Log time</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Recent sessions</h2>
+          <a class="panel-link" href="{{ url_for('analytics.index') }}">Analytics</a>
+        </div>
+        {% if sessions %}
+          <ul class="plain-list">
+            {% for session in sessions %}
+              <li class="plain-row">
+                <div class="plain-body">
+                  <p class="plain-title">
+                    {{ format_minutes(session.duration_minutes) }}
+                    {% if session.course %} · {{ session.course.code }}{% endif %}
+                  </p>
+                  <p class="plain-meta">{{ session.completed_at.strftime('%b %d · %H:%M') }}</p>
+                </div>
+                <span class="plain-side">{{ session.source }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline mb-0">No completed sessions yet. Start the timer above.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

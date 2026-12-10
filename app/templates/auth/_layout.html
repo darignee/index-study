@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block body_class %}auth-body{% endblock %}
+
+{% block content %}
+<div class="auth-shell">
+  <header class="auth-top container">
+    {{ ui.brand(url_for('main.index')) }}
+  </header>
+
+  <main class="auth-main container">
+    <div class="row justify-content-center">
+      <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+        {{ ui.flashes() }}
+        <div class="card auth-card">
+          <div class="card-body p-4 p-sm-5">
+            {% block auth_content %}{% endblock %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="auth-bottom container">
+    <span class="small text-muted">Index &middot; Academic workspace</span>
+    <a class="small text-muted" href="{{ url_for('main.index') }}">Back to home</a>
+  </footer>
+</div>
+{% endblock %}

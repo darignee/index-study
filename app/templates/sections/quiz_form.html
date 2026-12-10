@@ -1,0 +1,153 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Create quiz &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('quizzes.index') }}">Quizzes</a>
+  <span aria-hidden="true">/</span>
+  <span>New quiz</span>
+</nav>
+
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Create a quiz</h1>
+    <p class="page-subtitle">Four options per question, one correct answer.</p>
+  </div>
+</div>
+
+{% if courses %}
+  <form method="post" action="{{ url_for('quizzes.create_quiz') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="row g-3">
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="quiz-course">Course</label>
+            <select class="form-select" id="quiz-course" name="course_id" required>
+              {% for course in courses %}
+                <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-7">
+            <label class="form-label" for="quiz-title">Quiz title</label>
+            <input class="form-control" id="quiz-title" name="title"
+                   placeholder="Midterm review — chapters 1–4" maxlength="160" required>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="quizQuestions">
+      <div class="quiz-question">
+        <div class="quiz-question-head">
+          <span class="quiz-question-num">Question 1</span>
+          <button class="icon-btn remove-question" type="button"
+                  title="Remove question" aria-label="Remove question">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Question</label>
+          <textarea class="form-control" name="q_prompt" rows="2"
+                    placeholder="What is the time complexity of binary search?" required></textarea>
+        </div>
+        <div class="quiz-option-grid mb-3">
+          <div>
+            <label class="form-label">Option A</label>
+            <input class="form-control" name="q_option_a" maxlength="500" required>
+          </div>
+          <div>
+            <label class="form-label">Option B</label>
+            <input class="form-control" name="q_option_b" maxlength="500" required>
+          </div>
+          <div>
+            <label class="form-label">Option C</label>
+            <input class="form-control" name="q_option_c" maxlength="500" required>
+          </div>
+          <div>
+            <label class="form-label">Option D</label>
+            <input class="form-control" name="q_option_d" maxlength="500" required>
+          </div>
+        </div>
+        <div class="col-12 col-sm-5">
+          <label class="form-label">Correct answer</label>
+          <select class="form-select" name="q_correct">
+            <option value="0" selected>Option A</option>
+            <option value="1">Option B</option>
+            <option value="2">Option C</option>
+            <option value="3">Option D</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-5">
+      <button class="btn btn-primary" type="submit">Save quiz</button>
+      <button class="btn btn-outline-dark" type="button" id="addQuestion">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add question
+      </button>
+      <a class="btn btn-link text-muted ms-sm-auto" href="{{ url_for('quizzes.index') }}">Cancel</a>
+    </div>
+  </form>
+
+  <template id="questionTemplate">
+    <div class="quiz-question">
+      <div class="quiz-question-head">
+        <span class="quiz-question-num">Question</span>
+        <button class="icon-btn remove-question" type="button"
+                title="Remove question" aria-label="Remove question">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Question</label>
+        <textarea class="form-control" name="q_prompt" rows="2" required></textarea>
+      </div>
+      <div class="quiz-option-grid mb-3">
+        <div>
+          <label class="form-label">Option A</label>
+          <input class="form-control" name="q_option_a" maxlength="500" required>
+        </div>
+        <div>
+          <label class="form-label">Option B</label>
+          <input class="form-control" name="q_option_b" maxlength="500" required>
+        </div>
+        <div>
+          <label class="form-label">Option C</label>
+          <input class="form-control" name="q_option_c" maxlength="500" required>
+        </div>
+        <div>
+          <label class="form-label">Option D</label>
+          <input class="form-control" name="q_option_d" maxlength="500" required>
+        </div>
+      </div>
+      <div class="col-12 col-sm-5">
+        <label class="form-label">Correct answer</label>
+        <select class="form-select" name="q_correct">
+          <option value="0" selected>Option A</option>
+          <option value="1">Option B</option>
+          <option value="2">Option C</option>
+          <option value="3">Option D</option>
+        </select>
+      </div>
+    </div>
+  </template>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-layers",
+        "No courses yet",
+        "Quizzes are attached to a course. Create a course first, then build your quiz."
+      ) }}
+      <div class="text-center pb-4">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('courses.index') }}">Create a course</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

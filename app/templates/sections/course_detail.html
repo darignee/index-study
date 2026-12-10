@@ -1,0 +1,252 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}{{ course.code }} &middot; Index{% endblock %}
+
+{% block page %}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{{ url_for('courses.index') }}">Courses</a>
+  <span aria-hidden="true">/</span>
+  <span>{{ course.code }}</span>
+</nav>
+
+<div class="course-hero card mb-4" style="--course-color: {{ course.color }}">
+  <div class="card-body p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <span class="course-code">{{ course.code }}</span>
+        <h1 class="page-title mt-1 mb-1">{{ course.name }}</h1>
+        <p class="page-subtitle">
+          Created {{ course.created_at.strftime('%B %d, %Y') }}
+          &middot; {{ total_label }} studied
+        </p>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-dark btn-sm" data-bs-toggle="collapse"
+                data-bs-target="#editCourse">Edit</button>
+        <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}"
+              data-confirm="Delete {{ course.code }}? Its tasks and study sessions will be kept, but materials, flashcards and quizzes for this course will be removed.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-dark btn-sm" type="submit">Delete</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="course-stats">
+      <div><span class="course-stat-value">{{ total_label }}</span><span class="course-stat-label">Study time</span></div>
+      <div><span class="course-stat-value">{{ sessions|length }}</span><span class="course-stat-label">Recent sessions</span></div>
+      <div><span class="course-stat-value">{{ open_tasks|length }}</span><span class="course-stat-label">Open tasks</span></div>
+      <div><span class="course-stat-value">{{ course.resources|length }}</span><span class="course-stat-label">Resources</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="collapse mb-4" id="editCourse">
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="panel-title mb-3">Edit course</h2>
+      <form method="post" action="{{ url_for('courses.edit', course_id=course.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-12 col-md-5">
+            <label class="form-label" for="edit-name">Course name</label>
+            <input class="form-control" id="edit-name" name="name"
+                   value="{{ course.name }}" maxlength="120" required>
+          </div>
+          <div class="col-12 col-md-3">
+            <label class="form-label" for="edit-code">Course code</label>
+            <input class="form-control" id="edit-code" name="code"
+                   value="{{ course.code }}" maxlength="30" required>
+          </div>
+          <div class="col-12 col-md-4">
+            <label class="form-label">Accent color</label>
+            <div class="color-options">
+              {% for color in COURSE_COLORS %}
+                <label class="color-option" title="{{ color.name }}">
+                  <input type="radio" name="color" value="{{ color.id }}"
+                         {% if course.color == color.id %}checked{% endif %}>
+                  <span style="background: {{ color.id }}"></span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-primary" type="submit">Save changes</button>
+          <button class="btn btn-outline-dark" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#editCourse">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Modules and materials</h2>
+          <button class="panel-link" data-bs-toggle="collapse" data-bs-target="#addResource">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add
+          </button>
+        </div>
+
+        <div class="collapse mb-3" id="addResource">
+          <form method="post" enctype="multipart/form-data"
+                action="{{ url_for('courses.add_resource', course_id=course.id) }}"
+                data-resource-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-2">
+              <div class="col-12">
+                <label class="form-label" for="resource-title">Title</label>
+                <input class="form-control" id="resource-title" name="title"
+                       placeholder="Week 3 lecture slides" maxlength="160" required>
+              </div>
+              <div class="col-12 col-sm-4">
+                <label class="form-label" for="resource-kind">Type</label>
+                <select class="form-select" id="resource-kind" name="kind" data-resource-kind>
+                  <option value="link">Link</option>
+                  <option value="file">File upload</option>
+                </select>
+              </div>
+              <div class="col-12 col-sm-8" data-resource-field="link">
+                <label class="form-label" for="resource-link">URL</label>
+                <input class="form-control" id="resource-link" name="link_url"
+                       placeholder="https://…" inputmode="url">
+              </div>
+              <div class="col-12 col-sm-8" data-resource-field="file" hidden>
+                <label class="form-label" for="resource-file">File</label>
+                <input class="form-control" id="resource-file" type="file" name="file">
+                <div class="form-text">PDF, Office, text, image or zip. Max 16 MB.</div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm mt-3" type="submit">Add resource</button>
+          </form>
+        </div>
+
+        {% if course.resources %}
+          <ul class="resource-list">
+            {% for resource in course.resources %}
+              <li class="resource-row">
+                <span class="resource-icon">
+                  <i class="bi {{ 'bi-file-earmark-arrow-down' if resource.kind == 'file' else 'bi-link-45deg' }}" aria-hidden="true"></i>
+                </span>
+                <div class="resource-body">
+                  {% if resource.kind == 'file' %}
+                    <a class="resource-title"
+                       href="{{ url_for('courses.download_resource', course_id=course.id, resource_id=resource.id) }}">{{ resource.title }}</a>
+                    <p class="resource-meta">{{ resource.file_name }}</p>
+                  {% else %}
+                    <a class="resource-title" href="{{ resource.link_url }}" target="_blank" rel="noopener noreferrer">{{ resource.title }}</a>
+                    <p class="resource-meta">External link</p>
+                  {% endif %}
+                </div>
+                <form method="post"
+                      action="{{ url_for('courses.delete_resource', course_id=course.id, resource_id=resource.id) }}"
+                      data-confirm="Remove “{{ resource.title }}”?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="icon-btn" type="submit" title="Remove resource" aria-label="Remove resource">
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                  </button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline">No materials yet. Add a link or upload a module file.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Tasks for this course</h2>
+          <a class="panel-link" href="{{ url_for('tasks.index', course_id=course.id) }}">Manage</a>
+        </div>
+
+        {% if open_tasks or done_tasks %}
+          <ul class="task-rows">
+            {% for task in open_tasks + done_tasks %}
+              <li class="task-row{% if task.completed %} is-done{% endif %}">
+                <form method="post" action="{{ url_for('tasks.complete', task_id=task.id) }}" class="task-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="next" value="{{ url_for('courses.detail', course_id=course.id) }}">
+                  <button class="task-check" type="submit"
+                          aria-label="{{ 'Reopen' if task.completed else 'Complete' }} task">
+                    <i class="bi {{ 'bi-check-lg' if task.completed else '' }}" aria-hidden="true"></i>
+                  </button>
+                </form>
+                <div class="task-body">
+                  <p class="task-title">{{ task.title }}</p>
+                  <div class="task-meta">
+                    {{ ui.priority_badge(task.priority) }}
+                    {{ ui.deadline_label(task, today) }}
+                  </div>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline">
+            No tasks yet. Add assignments in <a href="{{ url_for('tasks.index', course_id=course.id) }}">Tasks</a>.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Class schedule</h2>
+          <a class="panel-link" href="{{ url_for('schedule.index') }}">Timetable</a>
+        </div>
+        {% if course.schedule_entries %}
+          <ul class="plain-list">
+            {% for entry in course.schedule_entries|sort(attribute='day_of_week') %}
+              <li class="plain-row">
+                <div class="plain-body">
+                  <p class="plain-title">{{ DAY_NAMES[entry.day_of_week] }}</p>
+                  <p class="plain-meta">
+                    {{ entry.start_time.strftime('%H:%M') }}–{{ entry.end_time.strftime('%H:%M') }}
+                    {% if entry.room %}&middot; {{ entry.room }}{% endif %}
+                  </p>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline">No class times set for this course.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Study history</h2>
+          <a class="panel-link" href="{{ url_for('timer.index') }}">Timer</a>
+        </div>
+        {% if sessions %}
+          <ul class="plain-list">
+            {% for session in sessions %}
+              <li class="plain-row">
+                <div class="plain-body">
+                  <p class="plain-title">{{ session.duration_minutes }} min</p>
+                  <p class="plain-meta">{{ session.completed_at.strftime('%b %d, %Y · %H:%M') }}</p>
+                </div>
+                <span class="plain-side">{{ session.source }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline">No study sessions logged for this course yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

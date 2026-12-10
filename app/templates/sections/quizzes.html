@@ -1,0 +1,137 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Quizzes &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Quizzes</h1>
+    <p class="page-subtitle">Flashcards and self-assessment, organized by course.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('quizzes.attempts') }}">
+      <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
+    </a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('quizzes.create_quiz') }}">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Create quiz
+    </a>
+  </div>
+</div>
+
+{% if course_data %}
+  <div class="row g-4">
+    <div class="col-12 col-xl-8">
+      {% for item in course_data %}
+        <div class="card panel mb-4" style="--course-color: {{ item.course.color }}">
+          <div class="card-body p-4">
+            <div class="quiz-course-head">
+              <span class="course-bar" style="--course-color: {{ item.course.color }}"></span>
+              <div>
+                <p class="course-code">{{ item.course.code }}</p>
+                <h2 class="panel-title">{{ item.course.name }}</h2>
+              </div>
+              <div class="quiz-course-actions">
+                <a class="btn btn-outline-dark btn-sm"
+                   href="{{ url_for('quizzes.flashcards', course_id=item.course.id) }}">
+                  <i class="bi bi-layers me-1" aria-hidden="true"></i>
+                  Cards ({{ item.cards }})
+                </a>
+                <a class="btn btn-outline-dark btn-sm"
+                   href="{{ url_for('quizzes.create_quiz') }}">
+                  New quiz
+                </a>
+              </div>
+            </div>
+
+            {% if item.quizzes %}
+              <ul class="quiz-list">
+                {% for row in item.quizzes %}
+                  <li class="quiz-row">
+                    <div class="quiz-row-main">
+                      <p class="quiz-title">{{ row.quiz.title }}</p>
+                      <p class="quiz-meta">
+                        {{ row.questions }} question{{ '' if row.questions == 1 else 's' }}
+                        {% if row.latest %}
+                          &middot; Last score {{ row.latest.score }}/{{ row.latest.total }}
+                          on {{ row.latest.completed_at.strftime('%b %d') }}
+                        {% else %}
+                          &middot; Not attempted yet
+                        {% endif %}
+                      </p>
+                    </div>
+                    <div class="quiz-row-actions">
+                      <a class="btn btn-primary btn-sm"
+                         href="{{ url_for('quizzes.take', quiz_id=row.quiz.id) }}">Take</a>
+                      {% if row.latest %}
+                        <a class="btn btn-outline-dark btn-sm"
+                           href="{{ url_for('quizzes.result', attempt_id=row.latest.id) }}">Review</a>
+                      {% endif %}
+                      <form method="post" action="{{ url_for('quizzes.delete_quiz', quiz_id=row.quiz.id) }}"
+                            data-confirm="Delete the quiz “{{ row.quiz.title }}” and its saved results?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="icon-btn" type="submit" title="Delete quiz" aria-label="Delete quiz">
+                          <i class="bi bi-trash3" aria-hidden="true"></i>
+                        </button>
+                      </form>
+                    </div>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="empty-inline">
+                No quizzes for this course yet.
+                <a href="{{ url_for('quizzes.create_quiz') }}">Create one</a>.
+              </p>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="col-12 col-xl-4">
+      <div class="card panel">
+        <div class="card-body p-4">
+          <div class="panel-head">
+            <h2 class="panel-title">Recent results</h2>
+            <a class="panel-link" href="{{ url_for('quizzes.attempts') }}">All</a>
+          </div>
+          {% if attempts %}
+            <ul class="plain-list">
+              {% for attempt in attempts %}
+                <li class="plain-row">
+                  <div class="plain-body">
+                    <p class="plain-title">{{ attempt.quiz.title }}</p>
+                    <p class="plain-meta">
+                      {{ attempt.quiz.course.code }} &middot;
+                      {{ attempt.completed_at.strftime('%b %d, %H:%M') }}
+                    </p>
+                  </div>
+                  <span class="score-pill">{{ attempt.score }}/{{ attempt.total }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-inline mb-0">
+              Your quiz scores will appear here after your first attempt.
+            </p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-layers",
+        "No courses to study yet",
+        "Flashcards and quizzes belong to a course. Create a course first, then add revision material."
+      ) }}
+      <div class="text-center pb-4">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('courses.index') }}">Create a course</a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

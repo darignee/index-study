@@ -321,7 +321,8 @@ a:hover {
 }
 
 .landing-hero {
-  padding: 4.5rem 0 4rem;
+  padding-top: 4.5rem;
+  padding-bottom: 4rem;
 }
 
 .hero-title {
@@ -955,7 +956,8 @@ a:hover {
 
 @media (max-width: 575.98px) {
   .landing-hero {
-    padding: 3rem 0 2.5rem;
+    padding-top: 3rem;
+    padding-bottom: 2.5rem;
   }
 
   .page-title {
@@ -2564,7 +2566,8 @@ html[data-theme="plum"] {
 /* ---------- Landing benefits ---------- */
 
 .landing-benefits {
-  padding: 1rem 0 4rem;
+  padding-top: 1rem;
+  padding-bottom: 4rem;
 }
 
 .benefit-row {

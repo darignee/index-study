@@ -386,11 +386,28 @@
     saved = null;
   }
 
+  /* Unlock the Web Audio context on the first gesture of every page. Browsers
+     create new, suspended contexts per page, so unlocking here lets the alarm
+     still sound when the timer finishes while the student is on another
+     section of the site. */
+  function unlockOnGesture() {
+    const handler = function () {
+      ensure();
+      document.removeEventListener("pointerdown", handler, true);
+      document.removeEventListener("keydown", handler, true);
+    };
+    document.addEventListener("pointerdown", handler, true);
+    document.addEventListener("keydown", handler, true);
+  }
+
+  unlockOnGesture();
+
   function resumeOnGesture() {
     if (!saved || !saved.playing || !saved.name || saved.name === "none") return;
     const handler = function () {
       document.removeEventListener("pointerdown", handler, true);
       document.removeEventListener("keydown", handler, true);
+      ensure();
       startAmbient(saved.name, saved.volume || defaults.ambientVolume);
     };
     document.addEventListener("pointerdown", handler, true);

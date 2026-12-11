@@ -108,7 +108,15 @@ class FeatureTestCase(unittest.TestCase):
 
         self.client.post(f"/courses/{course_id}/delete")
         with self.app.app_context():
-            self.assertIsNone(db.session.get(Course, course_id))
+            course = db.session.get(Course, course_id)
+            self.assertIsNotNone(course.deleted_at)
+
+        response = self.client.get("/courses/")
+        self.assertNotIn(b"CS 301", response.data)
+
+        self.client.post(f"/recently-deleted/course/{course_id}/restore")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Course, course_id).deleted_at)
 
     def test_course_delete_keeps_tasks_and_study_sessions(self):
         course_id = self.make_course()
@@ -119,9 +127,11 @@ class FeatureTestCase(unittest.TestCase):
         self.client.post(f"/courses/{course_id}/delete")
 
         with self.app.app_context():
-            self.assertIsNone(db.session.get(Task, task_id).course_id)
+            course = db.session.get(Course, course_id)
+            self.assertIsNotNone(course.deleted_at)
+            self.assertEqual(db.session.get(Task, task_id).course_id, course_id)
             session = StudySession.query.filter_by(user_id=uid).first()
-            self.assertIsNone(session.course_id)
+            self.assertEqual(session.course_id, course_id)
 
     def test_course_resources_link_and_file(self):
         course_id = self.make_course()
@@ -156,18 +166,36 @@ class FeatureTestCase(unittest.TestCase):
 
         self.client.post(f"/courses/{course_id}/resources/{upload_id}/delete")
         with self.app.app_context():
+            upload = db.session.get(CourseResource, upload_id)
+            self.assertIsNotNone(upload.deleted_at)
+
+        response = self.client.get(
+            f"/courses/{course_id}/resources/{upload_id}/download"
+        )
+        self.assertEqual(response.status_code, 404)
+
+        self.client.post(f"/recently-deleted/resource/{upload_id}/restore")
+        response = self.client.get(
+            f"/courses/{course_id}/resources/{upload_id}/download"
+        )
+        self.assertEqual(response.data, b"hello notes")
+
+        self.client.post(f"/courses/{course_id}/resources/{upload_id}/delete")
+        self.client.post(f"/recently-deleted/resource/{upload_id}/purge")
+        with self.app.app_context():
             self.assertIsNone(db.session.get(CourseResource, upload_id))
 
     # ---------- schedule ----------
 
     def test_schedule_crud_and_validation(self):
         course_id = self.make_course()
+        other_id = self.make_course(name="Operating Systems", code="CS 310")
 
         self.client.post(
             "/schedule/new",
             data={
                 "course_id": course_id,
-                "day_of_week": 1,
+                "day_of_week": 0,
                 "start_time": "09:00",
                 "end_time": "10:30",
                 "instructor": "Prof. Reyes",
@@ -177,39 +205,94 @@ class FeatureTestCase(unittest.TestCase):
         with self.app.app_context():
             entry = ClassSchedule.query.first()
             entry_id = entry.id
-            self.assertEqual(entry.day_of_week, 1)
+            self.assertEqual(entry.day_of_week, 0)
             self.assertEqual(entry.start_time.strftime("%H:%M"), "09:00")
             self.assertEqual(entry.room, "Room 204")
+
+        # The same course can meet again on a different weekday.
+        self.client.post(
+            "/schedule/new",
+            data={
+                "course_id": course_id,
+                "day_of_week": 2,
+                "start_time": "13:00",
+                "end_time": "14:00",
+            },
+        )
+        with self.app.app_context():
+            self.assertEqual(ClassSchedule.query.count(), 2)
+
+        # A different course cannot overlap the first meeting.
+        self.client.post(
+            "/schedule/new",
+            data={
+                "course_id": other_id,
+                "day_of_week": 0,
+                "start_time": "10:00",
+                "end_time": "11:00",
+            },
+        )
+        with self.app.app_context():
+            self.assertEqual(ClassSchedule.query.count(), 2)
+
+        # Back-to-back classes are allowed.
+        self.client.post(
+            "/schedule/new",
+            data={
+                "course_id": other_id,
+                "day_of_week": 0,
+                "start_time": "10:30",
+                "end_time": "12:00",
+            },
+        )
+        with self.app.app_context():
+            self.assertEqual(ClassSchedule.query.count(), 3)
 
         # An end time before the start is rejected.
         self.client.post(
             f"/schedule/{entry_id}/edit",
             data={
                 "course_id": course_id,
-                "day_of_week": 2,
+                "day_of_week": 1,
                 "start_time": "11:00",
                 "end_time": "10:00",
             },
         )
         with self.app.app_context():
             entry = db.session.get(ClassSchedule, entry_id)
-            self.assertEqual(entry.day_of_week, 1)
+            self.assertEqual(entry.day_of_week, 0)
 
+        # Editing one meeting leaves its sibling untouched.
         self.client.post(
             f"/schedule/{entry_id}/edit",
             data={
                 "course_id": course_id,
                 "day_of_week": 3,
-                "start_time": "13:00",
-                "end_time": "14:00",
+                "start_time": "15:00",
+                "end_time": "16:00",
             },
         )
         with self.app.app_context():
             self.assertEqual(db.session.get(ClassSchedule, entry_id).day_of_week, 3)
+            sibling = ClassSchedule.query.filter(
+                ClassSchedule.id != entry_id,
+                ClassSchedule.course_id == course_id,
+            ).first()
+            self.assertEqual(sibling.day_of_week, 2)
 
         self.client.post(f"/schedule/{entry_id}/delete")
         with self.app.app_context():
-            self.assertIsNone(db.session.get(ClassSchedule, entry_id))
+            entry = db.session.get(ClassSchedule, entry_id)
+            self.assertIsNotNone(entry.deleted_at)
+            self.assertEqual(ClassSchedule.query.filter_by(deleted_at=None).count(), 2)
+
+        response = self.client.get("/schedule/")
+        self.assertEqual(
+            response.data.count(
+                b'data-confirm-title="Move class meeting to Recently Deleted?"'
+            ),
+            2,
+        )
 
     # ---------- tasks ----------
 
@@ -419,6 +502,62 @@ class FeatureTestCase(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(User.query.first().weekly_goal_hours, 12.5)
 
+    def test_analytics_chart_preference_switches_and_persists(self):
+        response = self.client.post(
+            "/settings/chart",
+            data={"chart_type": "pie"},
+            headers={"X-Requested-With": "fetch"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["chart_type"], "pie")
+        with self.app.app_context():
+            self.assertEqual(User.query.first().analytics_chart, "pie")
+
+        response = self.client.get("/analytics/")
+        self.assertIn(b'id="chartType"', response.data)
+        self.assertIn(b'data-chart-type="pie"', response.data)
+        self.assertIn(b'value="pie"', response.data)
+        self.assertIn(b"Daily summary", response.data)
+
+        self.client.post(
+            "/settings/chart",
+            data={"chart_type": "not-a-chart"},
+            headers={"X-Requested-With": "fetch"},
+        )
+        with self.app.app_context():
+            self.assertEqual(User.query.first().analytics_chart, "pie")
+
+    def test_recently_deleted_lists_restores_and_clears_items(self):
+        course_id = self.make_course()
+        task_id = self.make_task("Trash task")
+
+        self.client.post(f"/tasks/{task_id}/delete")
+        response = self.client.get("/recently-deleted/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Trash task", response.data)
+        self.assertIn(b"Deleted", response.data)
+        self.assertIn(b"Restore", response.data)
+
+        self.client.post(f"/recently-deleted/task/{task_id}/restore")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Task, task_id).deleted_at)
+
+        self.client.post(f"/courses/{course_id}/delete")
+        response = self.client.get("/recently-deleted/")
+        self.assertIn(b"CS 201", response.data)
+
+        self.client.post(f"/recently-deleted/course/{course_id}/purge")
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Course, course_id))
+
+        first = self.make_task("Clear one")
+        second = self.make_task("Clear two")
+        self.client.post(f"/tasks/{first}/delete")
+        self.client.post(f"/tasks/{second}/delete")
+        self.client.post("/recently-deleted/clear")
+        with self.app.app_context():
+            self.assertEqual(Task.query.filter(Task.deleted_at.isnot(None)).count(), 0)
+
     # ---------- quizzes ----------
 
     def test_flashcards_and_quiz_flow(self):
@@ -443,6 +582,16 @@ class FeatureTestCase(unittest.TestCase):
         )
         with self.app.app_context():
             self.assertEqual(db.session.get(Flashcard, card_id).back, "FIFO")
+
+        self.client.post(f"/quizzes/flashcards/{card_id}/delete")
+        response = self.client.get(f"/quizzes/flashcards?course_id={course_id}")
+        self.assertNotIn(b"What is a queue?", response.data)
+        with self.app.app_context():
+            self.assertIsNotNone(db.session.get(Flashcard, card_id).deleted_at)
+
+        self.client.post(f"/recently-deleted/card/{card_id}/restore")
+        response = self.client.get(f"/quizzes/flashcards?course_id={course_id}")
+        self.assertIn(b"What is a queue?", response.data)
 
         self.client.post(
             "/quizzes/new",
@@ -495,6 +644,15 @@ class FeatureTestCase(unittest.TestCase):
         self.assertIn(b"2m 5s", history.data)
 
         self.client.post(f"/quizzes/{quiz_id}/delete")
+        with self.app.app_context():
+            quiz = db.session.get(Quiz, quiz_id)
+            self.assertIsNotNone(quiz.deleted_at)
+            self.assertEqual(QuizAttempt.query.count(), 1)
+
+        response = self.client.get("/quizzes/")
+        self.assertNotIn(b"Structures check", response.data)
+
+        self.client.post(f"/recently-deleted/quiz/{quiz_id}/purge")
         with self.app.app_context():
             self.assertIsNone(db.session.get(Quiz, quiz_id))
             self.assertEqual(QuizAttempt.query.count(), 0)

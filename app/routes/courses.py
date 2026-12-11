@@ -3,7 +3,6 @@ from datetime import datetime
 from flask import (
     Blueprint,
     abort,
-    current_app,
     flash,
     redirect,
     render_template,
@@ -17,16 +16,18 @@ from ..appearance import COURSE_COLOR_IDS
 from ..extensions import db
 from ..models import Course, CourseResource, StudySession, Task
 from ..services import format_minutes, sort_tasks
-from ..uploads import delete_upload, save_upload
+from ..uploads import save_upload, upload_folder
 
 courses_bp = Blueprint("courses", __name__, url_prefix="/courses")
 
 DEFAULT_COLOR = "#52525b"
 
 
-def owned_course(course_id: int) -> Course:
+def owned_course(course_id: int, include_deleted: bool = False) -> Course:
     course = db.session.get(Course, course_id)
     if course is None or course.user_id != current_user.id:
+        abort(404)
+    if course.deleted_at is not None and not include_deleted:
         abort(404)
     return course
 
@@ -44,7 +45,7 @@ def course_payload(form) -> dict:
 @login_required
 def index():
     courses = (
-        Course.query.filter_by(user_id=current_user.id)
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
         .order_by(Course.code.asc())
         .all()
     )
@@ -60,7 +61,9 @@ def index():
             "open_tasks": Task.query.filter_by(
                 course_id=course.id, completed=False, deleted_at=None
             ).count(),
-            "resources": len(course.resources),
+            "resources": CourseResource.query.filter_by(
+                course_id=course.id, deleted_at=None
+            ).count(),
             "sessions": StudySession.query.filter_by(course_id=course.id).count(),
             "minutes": int(minutes or 0),
             "minutes_label": format_minutes(int(minutes or 0)),
@@ -107,9 +110,22 @@ def detail(course_id):
         or 0
     )
 
+    resources = (
+        CourseResource.query.filter_by(course_id=course.id, deleted_at=None)
+        .order_by(CourseResource.created_at)
+        .all()
+    )
+    meetings = [
+        entry
+        for entry in course.schedule_entries
+        if entry.deleted_at is None
+    ]
+
     return render_template(
         "sections/course_detail.html",
         course=course,
+        resources=resources,
+        meetings=meetings,
         open_tasks=open_tasks,
         done_tasks=done_tasks,
         sessions=sessions,
@@ -140,17 +156,12 @@ def edit(course_id):
 @login_required
 def delete(course_id):
     course = owned_course(course_id)
-
-    for resource in course.resources:
-        delete_upload(course.id, resource.stored_name)
-
-    # Tasks and study sessions survive; they simply lose the course link.
-    Task.query.filter_by(course_id=course.id).update({"course_id": None})
-    StudySession.query.filter_by(course_id=course.id).update({"course_id": None})
-
-    db.session.delete(course)
+    course.deleted_at = datetime.utcnow()
     db.session.commit()
-    flash("Course deleted. Its tasks and study sessions were kept.", "info")
+    flash(
+        "Course moved to Recently Deleted. Its tasks, study history and materials were kept.",
+        "info",
+    )
     return redirect(url_for("courses.index"))
 
 
@@ -204,13 +215,16 @@ def add_resource(course_id):
 def delete_resource(course_id, resource_id):
     course = owned_course(course_id)
     resource = db.session.get(CourseResource, resource_id)
-    if resource is None or resource.course_id != course.id:
+    if (
+        resource is None
+        or resource.course_id != course.id
+        or resource.deleted_at is not None
+    ):
         abort(404)
 
-    delete_upload(course.id, resource.stored_name)
-    db.session.delete(resource)
+    resource.deleted_at = datetime.utcnow()
     db.session.commit()
-    flash("Resource removed.", "info")
+    flash("Resource moved to Recently Deleted.", "info")
     return redirect(url_for("courses.detail", course_id=course.id))
 
 
@@ -219,9 +233,16 @@ def delete_resource(course_id, resource_id):
 def download_resource(course_id, resource_id):
     course = owned_course(course_id)
     resource = db.session.get(CourseResource, resource_id)
-    if resource is None or resource.course_id != course.id or not resource.stored_name:
+    if (
+        resource is None
+        or resource.course_id != course.id
+        or resource.deleted_at is not None
+        or not resource.stored_name
+    ):
         abort(404)
-    folder = f"{current_app.instance_path}/uploads/{course.id}"
     return send_from_directory(
-        folder, resource.stored_name, as_attachment=True, download_name=resource.file_name
+        upload_folder(course.id),
+        resource.stored_name,
+        as_attachment=True,
+        download_name=resource.file_name,
     )

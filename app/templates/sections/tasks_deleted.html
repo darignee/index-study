@@ -17,7 +17,12 @@
   </div>
   {% if tasks %}
     <form method="post" action="{{ url_for('tasks.purge_all') }}"
-          data-confirm="Permanently delete all {{ tasks|length }} task(s) in Recently Deleted? This cannot be undone.">
+          data-confirm="Permanently delete all {{ tasks|length }} task(s) in Recently Deleted? This cannot be undone."
+          data-confirm-title="Clear Recently Deleted?"
+          data-confirm-action="Delete All Permanently"
+          data-confirm-note="Every task in Recently Deleted will be removed permanently. This action cannot be undone."
+          data-confirm-variant="danger"
+          data-confirm-icon="bi-exclamation-octagon">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-outline-dark btn-sm" type="submit">
         <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete all
@@ -61,7 +66,12 @@
               </button>
             </form>
             <form method="post" action="{{ url_for('tasks.purge', task_id=task.id) }}"
-                  data-confirm="Permanently delete “{{ task.title }}”? This cannot be undone.">
+                  data-confirm="Permanently delete “{{ task.title }}”? This cannot be undone."
+                  data-confirm-title="Delete permanently?"
+                  data-confirm-action="Delete Permanently"
+                  data-confirm-note="This task will be removed from your account and cannot be restored."
+                  data-confirm-variant="danger"
+                  data-confirm-icon="bi-exclamation-octagon">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="icon-btn" type="submit" title="Delete permanently"
                       aria-label="Delete permanently">

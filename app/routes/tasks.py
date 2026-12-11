@@ -5,7 +5,8 @@ from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..models import Course, Task
-from ..services import sort_tasks
+from ..services import sort_tasks, trash_items
+from ..trash import purge_all as purge_all_trash
 
 tasks_bp = Blueprint("tasks", __name__, url_prefix="/tasks")
 
@@ -44,8 +45,12 @@ def apply_form(task: Task, form) -> str | None:
     course = None
     if course_id:
         course = db.session.get(Course, course_id)
-        if course is None or course.user_id != current_user.id:
-            return "That course does not belong to your account."
+        if (
+            course is None
+            or course.user_id != current_user.id
+            or course.deleted_at is not None
+        ):
+            return "That course is not available."
 
     deadline = parse_deadline(form.get("deadline", ""))
     if form.get("deadline") and deadline is None:
@@ -66,7 +71,11 @@ def index():
     selected_course = None
     if course_id:
         selected_course = db.session.get(Course, course_id)
-        if selected_course is None or selected_course.user_id != current_user.id:
+        if (
+            selected_course is None
+            or selected_course.user_id != current_user.id
+            or selected_course.deleted_at is not None
+        ):
             selected_course = None
 
     query = Task.query.filter_by(user_id=current_user.id, deleted_at=None)
@@ -80,11 +89,11 @@ def index():
     completed.sort(key=lambda t: t.completed_at or datetime.min, reverse=True)
 
     courses = (
-        Course.query.filter_by(user_id=current_user.id).order_by(Course.code).all()
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(Course.code)
+        .all()
     )
-    deleted_count = Task.query.filter(
-        Task.user_id == current_user.id, Task.deleted_at.isnot(None)
-    ).count()
+    deleted_count = len(trash_items(current_user.id))
 
     return render_template(
         "sections/tasks.html",
@@ -158,14 +167,9 @@ def delete(task_id):
 @tasks_bp.route("/deleted")
 @login_required
 def deleted():
-    tasks = (
-        Task.query.filter(
-            Task.user_id == current_user.id, Task.deleted_at.isnot(None)
-        )
-        .order_by(Task.deleted_at.desc())
-        .all()
+    return render_template(
+        "sections/recently_deleted.html", items=trash_items(current_user.id)
     )
-    return render_template("sections/tasks_deleted.html", tasks=tasks, now=datetime.now())
 
 
 @tasks_bp.route("/<int:task_id>/restore", methods=["POST"])
@@ -196,9 +200,7 @@ def purge(task_id):
 @tasks_bp.route("/deleted/clear", methods=["POST"])
 @login_required
 def purge_all():
-    count = Task.query.filter(
-        Task.user_id == current_user.id, Task.deleted_at.isnot(None)
-    ).delete(synchronize_session=False)
+    count = purge_all_trash(current_user.id)
     db.session.commit()
-    flash(f"{count} deleted task(s) permanently removed.", "info")
+    flash(f"{count} item(s) permanently removed.", "info")
     return redirect(url_for("tasks.deleted"))

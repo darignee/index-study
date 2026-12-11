@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: index-study
+    runtime: python
+    plan: starter
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.5"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:////var/data/studysync.db
+      - key: UPLOAD_FOLDER
+        value: /var/data/uploads
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+    disk:
+      name: index-data
+      mountPath: /var/data
+      sizeGB: 1

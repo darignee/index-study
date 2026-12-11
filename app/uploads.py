@@ -10,8 +10,15 @@ ALLOWED_EXTENSIONS = {
 }
 
 
+def upload_root() -> str:
+    configured = current_app.config.get("UPLOAD_FOLDER")
+    if configured:
+        return configured
+    return os.path.join(current_app.instance_path, "uploads")
+
+
 def upload_folder(course_id: int) -> str:
-    folder = os.path.join(current_app.instance_path, "uploads", str(course_id))
+    folder = os.path.join(upload_root(), str(course_id))
     os.makedirs(folder, exist_ok=True)
     return folder
 

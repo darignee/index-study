@@ -227,7 +227,7 @@
                 <div class="plain-body">
                   <p class="plain-title">
                     {{ format_minutes(session.duration_minutes) }}
-                    {% if session.course %} · {{ session.course.code }}{% endif %}
+                    {% if session.course and not session.course.deleted_at %} · {{ session.course.code }}{% endif %}
                   </p>
                   <p class="plain-meta">{{ session.completed_at.strftime('%b %d · %H:%M') }}</p>
                 </div>

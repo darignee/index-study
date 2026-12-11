@@ -10,6 +10,9 @@
     <p class="page-subtitle">Flashcards and self-assessment, organized by course.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('trash.index') }}">
+      <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Recently deleted
+    </a>
     <a class="btn btn-outline-dark btn-sm" href="{{ url_for('quizzes.attempts') }}">
       <i class="bi bi-clock-history me-1" aria-hidden="true"></i>History
     </a>
@@ -68,7 +71,9 @@
                            href="{{ url_for('quizzes.result', attempt_id=row.latest.id) }}">Review</a>
                       {% endif %}
                       <form method="post" action="{{ url_for('quizzes.delete_quiz', quiz_id=row.quiz.id) }}"
-                            data-confirm="Delete the quiz “{{ row.quiz.title }}” and its saved results?">
+                            data-confirm="Are you sure you want to delete “{{ row.quiz.title }}”?"
+                            data-confirm-title="Move quiz to Recently Deleted?"
+                            data-confirm-note="The quiz and its saved results will be hidden. You can restore them later from Recently Deleted.">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button class="icon-btn" type="submit" title="Delete quiz" aria-label="Delete quiz">
                           <i class="bi bi-trash3" aria-hidden="true"></i>

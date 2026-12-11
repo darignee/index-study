@@ -4,7 +4,15 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from .extensions import db
-from .models import ClassSchedule, StudySession, Task
+from .models import (
+    ClassSchedule,
+    Course,
+    CourseResource,
+    Flashcard,
+    Quiz,
+    StudySession,
+    Task,
+)
 
 DAILY_GOAL_MINUTES = 60
 QUALIFYING_DAYS = 3
@@ -150,9 +158,17 @@ def weekly_analytics(user_id: int, week_start: date) -> dict:
 
 
 def upcoming_classes(user_id: int, limit: int = 5) -> list[dict]:
-    """Next occurrences of each scheduled class, sorted by start time."""
+    """Next occurrences of each active scheduled class, sorted by start time."""
     now = datetime.now()
-    entries = ClassSchedule.query.filter_by(user_id=user_id).all()
+    entries = (
+        ClassSchedule.query.join(Course)
+        .filter(
+            ClassSchedule.user_id == user_id,
+            ClassSchedule.deleted_at.is_(None),
+            Course.deleted_at.is_(None),
+        )
+        .all()
+    )
     upcoming = []
     for entry in entries:
         days_ahead = (entry.day_of_week - now.weekday()) % 7
@@ -170,6 +186,163 @@ def upcoming_classes(user_id: int, limit: int = 5) -> list[dict]:
         )
     upcoming.sort(key=lambda item: item["starts_at"])
     return upcoming[:limit]
+
+
+def active_courses(user_id: int):
+    return Course.query.filter_by(user_id=user_id, deleted_at=None).order_by(
+        Course.code
+    )
+
+
+# ---------- Recently Deleted ----------
+
+TRASH_KIND_LABELS = {
+    "task": "Task",
+    "course": "Course",
+    "meeting": "Class meeting",
+    "card": "Flashcard",
+    "quiz": "Quiz",
+    "resource": "Resource",
+}
+
+TRASH_ICONS = {
+    "task": "bi-check2-square",
+    "course": "bi-journal-bookmark",
+    "meeting": "bi-calendar3",
+    "card": "bi-layers",
+    "quiz": "bi-ui-checks",
+    "resource": "bi-folder2-open",
+}
+
+
+def _truncate(value: str, limit: int = 120) -> str:
+    value = " ".join((value or "").split())
+    return value if len(value) <= limit else value[: limit - 1].rstrip() + "…"
+
+
+def trash_items(user_id: int) -> list[dict]:
+    """Every soft-deleted record still visible in the student's trash.
+
+    Items belonging to a deleted course stay attached to that course and are
+    not listed separately; restoring the course brings them back with it.
+    """
+    items: list[dict] = []
+
+    def add(kind: str, item, title: str, detail: str = "", course: str = "") -> None:
+        items.append(
+            {
+                "kind": kind,
+                "id": item.id,
+                "kind_label": TRASH_KIND_LABELS[kind],
+                "icon": TRASH_ICONS[kind],
+                "title": title,
+                "detail": detail,
+                "course": course,
+                "deleted_at": item.deleted_at,
+            }
+        )
+
+    for task in (
+        Task.query.filter_by(user_id=user_id)
+        .filter(Task.deleted_at.isnot(None))
+        .all()
+    ):
+        course = task.course.code if task.course else ""
+        detail = f"{task.priority.title()} priority"
+        if task.description:
+            detail += f" · {_truncate(task.description, 90)}"
+        add("task", task, task.title, detail, course)
+
+    for course in (
+        Course.query.filter_by(user_id=user_id)
+        .filter(Course.deleted_at.isnot(None))
+        .all()
+    ):
+        meetings = ClassSchedule.query.filter_by(
+            course_id=course.id, deleted_at=None
+        ).count()
+        resources = CourseResource.query.filter_by(
+            course_id=course.id, deleted_at=None
+        ).count()
+        detail = f"{course.name} · {meetings} meeting(s) · {resources} resource(s)"
+        add("course", course, course.code, detail)
+
+    for entry in (
+        ClassSchedule.query.join(Course)
+        .filter(
+            ClassSchedule.user_id == user_id,
+            ClassSchedule.deleted_at.isnot(None),
+            Course.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        detail = (
+            f"{DAY_NAMES[entry.day_of_week]} "
+            f"{entry.start_time.strftime('%H:%M')}–{entry.end_time.strftime('%H:%M')}"
+        )
+        extra = " · ".join(part for part in [entry.room, entry.instructor] if part)
+        if extra:
+            detail += f" · {extra}"
+        add("meeting", entry, f"{entry.course.code} · {entry.course.name}", detail)
+
+    for card in (
+        Flashcard.query.join(Course)
+        .filter(
+            Flashcard.deleted_at.isnot(None),
+            Course.user_id == user_id,
+            Course.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        add(
+            "card",
+            card,
+            _truncate(card.front, 90),
+            _truncate(card.back, 110),
+            card.course.code,
+        )
+
+    for quiz in (
+        Quiz.query.join(Course)
+        .filter(
+            Quiz.deleted_at.isnot(None),
+            Course.user_id == user_id,
+            Course.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        add(
+            "quiz",
+            quiz,
+            quiz.title,
+            f"{len(quiz.questions)} question(s) · includes saved results",
+            quiz.course.code,
+        )
+
+    for resource in (
+        CourseResource.query.join(Course)
+        .filter(
+            CourseResource.deleted_at.isnot(None),
+            Course.user_id == user_id,
+            Course.deleted_at.is_(None),
+        )
+        .all()
+    ):
+        kind = "file" if resource.kind == "file" else "link"
+        add(
+            "resource",
+            resource,
+            resource.title,
+            f"{kind.title()} resource",
+            resource.course.code,
+        )
+
+    items.sort(key=lambda item: (item["deleted_at"] or datetime.min), reverse=True)
+    return items
+
+
+def trash_count(user_id: int) -> int:
+    return len(trash_items(user_id))
 
 
 def active_tasks(user_id: int):

@@ -1,7 +1,7 @@
-from flask import Blueprint, flash, redirect, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, request, url_for
 from flask_login import current_user, login_required
 
-from ..appearance import ALARM_IDS, AMBIENT_IDS, THEME_IDS
+from ..appearance import ALARM_IDS, AMBIENT_IDS, CHART_IDS, THEME_IDS
 from ..extensions import db
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
@@ -63,4 +63,25 @@ def goal():
     current_user.weekly_goal_hours = max(1, min(168, hours))
     db.session.commit()
     flash("Weekly goal updated.", "success")
+    return _back("analytics.index")
+
+
+@settings_bp.route("/chart", methods=["POST"])
+@login_required
+def chart():
+    chart_type = request.form.get("chart_type", "")
+    if chart_type in CHART_IDS:
+        current_user.analytics_chart = chart_type
+        db.session.commit()
+        ok = True
+    else:
+        ok = False
+
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify(ok=ok, chart_type=current_user.analytics_chart)
+
+    if ok:
+        flash("Chart preference saved.", "success")
+    else:
+        flash("That chart type is not available.", "danger")
     return _back("analytics.index")

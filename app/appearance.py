@@ -43,3 +43,13 @@ COURSE_COLORS = [
     {"id": "#be185d", "name": "Rose"},
 ]
 COURSE_COLOR_IDS = {color["id"] for color in COURSE_COLORS}
+
+# Weekly analytics visualizations. The saved preference is per student.
+CHART_TYPES = [
+    {"id": "bar", "name": "Bar graph", "note": "Compare days at a glance"},
+    {"id": "pie", "name": "Pie chart", "note": "Share of the week"},
+    {"id": "line", "name": "Line graph", "note": "Daily changes"},
+    {"id": "area", "name": "Area chart", "note": "Weekly trend"},
+    {"id": "summary", "name": "Daily summary", "note": "Simple list"},
+]
+CHART_IDS = {chart["id"] for chart in CHART_TYPES}

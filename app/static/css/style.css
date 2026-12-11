@@ -2101,6 +2101,282 @@ html[data-theme="plum"] {
   margin: 0 0 1.25rem;
 }
 
+/* ---------- Confirmation dialog ---------- */
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+}
+
+.confirm-overlay[hidden] {
+  display: none;
+}
+
+.confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.6);
+  backdrop-filter: blur(5px);
+}
+
+.confirm-card {
+  position: relative;
+  width: min(460px, 100%);
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 1.75rem;
+  box-shadow: 0 32px 70px rgba(9, 9, 11, 0.36);
+  text-align: center;
+}
+
+.confirm-icon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.35rem;
+}
+
+.confirm-icon.is-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.confirm-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem;
+}
+
+.confirm-text {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.confirm-note {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0 0 1.4rem;
+}
+
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.confirm-actions .btn {
+  min-width: 140px;
+  flex: 1 1 auto;
+}
+
+body.confirm-open {
+  overflow: hidden;
+}
+
+/* ---------- Recently Deleted ---------- */
+
+.trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.trash-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.trash-row:last-child {
+  border-bottom: 0;
+}
+
+.trash-icon {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.trash-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.trash-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.trash-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.trash-kind,
+.trash-course {
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  background: var(--line-soft);
+  color: var(--muted);
+}
+
+.trash-detail {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0.2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.trash-meta {
+  font-size: 0.7rem;
+  color: var(--muted-2);
+  margin: 0.35rem 0 0;
+}
+
+.trash-meta i {
+  margin-right: 0.25rem;
+}
+
+.trash-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* ---------- Schedule conflict ---------- */
+
+.schedule-conflict {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  margin-bottom: 0.55rem;
+}
+
+.schedule-conflict[hidden] {
+  display: none;
+}
+
+/* ---------- Analytics chart stage ---------- */
+
+.chart-head {
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.chart-picker {
+  flex: 0 0 auto;
+  min-width: 160px;
+}
+
+.chart-picker .form-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.chart-stage {
+  position: relative;
+  min-height: 270px;
+  padding-top: 0.75rem;
+}
+
+.chart-stage canvas {
+  width: 100% !important;
+  height: 270px !important;
+}
+
+.chart-stage canvas[hidden] {
+  display: none;
+}
+
+.chart-empty {
+  min-height: 230px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.chart-empty[hidden] {
+  display: none;
+}
+
+.chart-empty i {
+  font-size: 1.5rem;
+  color: var(--muted-2);
+}
+
+.chart-empty p {
+  margin: 0;
+}
+
+.chart-summary[hidden] {
+  display: none;
+}
+
+@media (max-width: 575.98px) {
+  .trash-row {
+    flex-wrap: wrap;
+    padding: 0.9rem 1rem;
+  }
+
+  .trash-body {
+    flex: 1 1 calc(100% - 50px);
+  }
+
+  .trash-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .confirm-actions .btn {
+    width: 100%;
+  }
+
+  .chart-picker {
+    width: 100%;
+  }
+}
+
 /* ---------- Quizzes / flashcards ---------- */
 
 .quiz-course-head {

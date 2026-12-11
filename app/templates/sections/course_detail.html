@@ -25,7 +25,9 @@
         <button class="btn btn-outline-dark btn-sm" data-bs-toggle="collapse"
                 data-bs-target="#editCourse">Edit</button>
         <form method="post" action="{{ url_for('courses.delete', course_id=course.id) }}"
-              data-confirm="Delete {{ course.code }}? Its tasks and study sessions will be kept, but materials, flashcards and quizzes for this course will be removed.">
+              data-confirm="Are you sure you want to delete {{ course.code }} · {{ course.name }}?"
+              data-confirm-title="Move course to Recently Deleted?"
+              data-confirm-note="The course, its materials and meetings will be hidden. Its tasks and study history are kept, and you can restore everything later from Recently Deleted.">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn btn-outline-dark btn-sm" type="submit">Delete</button>
         </form>
@@ -36,7 +38,7 @@
       <div><span class="course-stat-value">{{ total_label }}</span><span class="course-stat-label">Study time</span></div>
       <div><span class="course-stat-value">{{ sessions|length }}</span><span class="course-stat-label">Recent sessions</span></div>
       <div><span class="course-stat-value">{{ open_tasks|length }}</span><span class="course-stat-label">Open tasks</span></div>
-      <div><span class="course-stat-value">{{ course.resources|length }}</span><span class="course-stat-label">Resources</span></div>
+      <div><span class="course-stat-value">{{ resources|length }}</span><span class="course-stat-label">Resources</span></div>
     </div>
   </div>
 </div>
@@ -125,9 +127,9 @@
           </form>
         </div>
 
-        {% if course.resources %}
+        {% if resources %}
           <ul class="resource-list">
-            {% for resource in course.resources %}
+            {% for resource in resources %}
               <li class="resource-row">
                 <span class="resource-icon">
                   <i class="bi {{ 'bi-file-earmark-arrow-down' if resource.kind == 'file' else 'bi-link-45deg' }}" aria-hidden="true"></i>
@@ -144,7 +146,9 @@
                 </div>
                 <form method="post"
                       action="{{ url_for('courses.delete_resource', course_id=course.id, resource_id=resource.id) }}"
-                      data-confirm="Remove “{{ resource.title }}”?">
+                      data-confirm="Are you sure you want to remove “{{ resource.title }}”?"
+                      data-confirm-title="Move resource to Recently Deleted?"
+                      data-confirm-note="The resource will be hidden from this course. You can restore it later from Recently Deleted.">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="icon-btn" type="submit" title="Remove resource" aria-label="Remove resource">
                     <i class="bi bi-trash3" aria-hidden="true"></i>
@@ -204,9 +208,9 @@
           <h2 class="panel-title">Class schedule</h2>
           <a class="panel-link" href="{{ url_for('schedule.index') }}">Timetable</a>
         </div>
-        {% if course.schedule_entries %}
+        {% if meetings %}
           <ul class="plain-list">
-            {% for entry in course.schedule_entries|sort(attribute='day_of_week') %}
+            {% for entry in meetings|sort(attribute='day_of_week') %}
               <li class="plain-row">
                 <div class="plain-body">
                   <p class="plain-title">{{ DAY_NAMES[entry.day_of_week] }}</p>

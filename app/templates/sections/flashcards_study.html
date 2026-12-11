@@ -17,18 +17,23 @@
       {% if course %}{{ course.code }} · {{ course.name }}{% else %}All courses{% endif %}
     </p>
   </div>
-  <form method="get" class="d-flex gap-2 align-items-center">
-    <label class="form-label mb-0" for="card-course-filter">Course</label>
-    <select class="form-select form-select-sm" id="card-course-filter" name="course_id"
-            onchange="this.form.submit()">
-      <option value="">All courses</option>
-      {% for option in courses %}
-        <option value="{{ option.id }}" {% if course and course.id == option.id %}selected{% endif %}>
-          {{ option.code }}
-        </option>
-      {% endfor %}
-    </select>
-  </form>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('trash.index') }}">
+      <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Recently deleted
+    </a>
+    <form method="get" class="d-flex gap-2 align-items-center">
+      <label class="form-label mb-0" for="card-course-filter">Course</label>
+      <select class="form-select form-select-sm" id="card-course-filter" name="course_id"
+              onchange="this.form.submit()">
+        <option value="">All courses</option>
+        {% for option in courses %}
+          <option value="{{ option.id }}" {% if course and course.id == option.id %}selected{% endif %}>
+            {{ option.code }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
 </div>
 
 {% if cards %}
@@ -111,7 +116,9 @@
                     <i class="bi bi-pencil" aria-hidden="true"></i>
                   </button>
                   <form method="post" action="{{ url_for('quizzes.delete_card', card_id=card.id) }}"
-                        data-confirm="Delete this flashcard?">
+                        data-confirm="Are you sure you want to move “{{ card.front|truncate(90, True, '…') }}” to Recently Deleted?"
+                        data-confirm-title="Move flashcard to Recently Deleted?"
+                        data-confirm-note="The card will be hidden from this course. You can restore it later from Recently Deleted.">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="icon-btn" type="submit" title="Delete card" aria-label="Delete card">
                       <i class="bi bi-trash3" aria-hidden="true"></i>

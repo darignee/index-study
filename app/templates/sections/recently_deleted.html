@@ -1,0 +1,94 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Recently Deleted &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Recently Deleted</h1>
+    <p class="page-subtitle">
+      Deleted tasks, courses, meetings, flashcards, quizzes and resources stay here until you restore or remove them permanently.
+    </p>
+  </div>
+  {% if items %}
+    <form method="post" action="{{ url_for('trash.clear') }}"
+          data-confirm="Permanently delete all {{ items|length }} item(s) in Recently Deleted? This cannot be undone."
+          data-confirm-title="Clear Recently Deleted?"
+          data-confirm-action="Delete All Permanently"
+          data-confirm-note="Every item in Recently Deleted will be removed permanently. This action cannot be undone."
+          data-confirm-variant="danger"
+          data-confirm-icon="bi-exclamation-octagon">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-dark btn-sm" type="submit">
+        <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete all
+      </button>
+    </form>
+  {% endif %}
+</div>
+
+{% if items %}
+  <div class="card">
+    <ul class="trash-list">
+      {% for item in items %}
+        <li class="trash-row">
+          <span class="trash-icon" aria-hidden="true">
+            <i class="bi {{ item.icon }}"></i>
+          </span>
+
+          <div class="trash-body">
+            <div class="trash-line">
+              <p class="trash-title">{{ item.title }}</p>
+              <span class="trash-kind">{{ item.kind_label }}</span>
+              {% if item.course %}
+                <span class="trash-course">{{ item.course }}</span>
+              {% endif %}
+            </div>
+            {% if item.detail %}
+              <p class="trash-detail">{{ item.detail }}</p>
+            {% endif %}
+            <p class="trash-meta">
+              <i class="bi bi-clock-history" aria-hidden="true"></i>
+              Deleted {{ item.deleted_at.strftime('%b %d, %Y · %H:%M') }}
+            </p>
+          </div>
+
+          <div class="trash-actions">
+            <form method="post"
+                  action="{{ url_for('trash.restore', kind=item.kind, item_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-outline-dark btn-sm" type="submit">
+                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Restore
+              </button>
+            </form>
+            <form method="post"
+                  action="{{ url_for('trash.purge', kind=item.kind, item_id=item.id) }}"
+                  data-confirm="Permanently delete “{{ item.title }}”? This cannot be undone."
+                  data-confirm-title="Delete permanently?"
+                  data-confirm-action="Delete Permanently"
+                  data-confirm-note="This item will be removed from your account and cannot be restored."
+                  data-confirm-variant="danger"
+                  data-confirm-icon="bi-exclamation-octagon">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-btn" type="submit" title="Delete permanently"
+                      aria-label="Delete permanently">
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+              </button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body p-0">
+      {{ ui.empty_state(
+        "bi-trash3",
+        "Recently Deleted is empty",
+        "Items you delete will appear here with the date they were removed, ready to restore."
+      ) }}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

@@ -28,6 +28,9 @@ class User(UserMixin, db.Model):
     # Goals
     weekly_goal_hours = db.Column(db.Float, nullable=False, default=10.0)
 
+    # Analytics preference
+    analytics_chart = db.Column(db.String(16), nullable=False, default="bar")
+
     courses = db.relationship(
         "Course", back_populates="owner", cascade="all, delete-orphan"
     )
@@ -58,6 +61,7 @@ class Course(db.Model):
     code = db.Column(db.String(30), nullable=False)
     color = db.Column(db.String(16), nullable=False, default="#52525b")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    deleted_at = db.Column(db.DateTime, index=True)
 
     owner = db.relationship("User", back_populates="courses")
     resources = db.relationship(
@@ -93,6 +97,7 @@ class CourseResource(db.Model):
     file_name = db.Column(db.String(255))
     stored_name = db.Column(db.String(255))
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="resources")
 
@@ -111,6 +116,7 @@ class ClassSchedule(db.Model):
     instructor = db.Column(db.String(120))
     room = db.Column(db.String(120))
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="schedule_entries")
 
@@ -157,6 +163,7 @@ class Flashcard(db.Model):
     front = db.Column(db.Text, nullable=False)
     back = db.Column(db.Text, nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="flashcards")
 
@@ -170,6 +177,7 @@ class Quiz(db.Model):
     )
     title = db.Column(db.String(160), nullable=False)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="quizzes")
     questions = db.relationship(

@@ -72,23 +72,72 @@
   <div class="col-12 col-xl-8">
     <div class="card panel h-100">
       <div class="card-body p-4">
-        <div class="panel-head">
-          <h2 class="panel-title">Study hours this week</h2>
-          <span class="panel-hint">Daily total</span>
+        <div class="panel-head chart-head">
+          <div>
+            <h2 class="panel-title">Study hours this week</h2>
+            <span class="panel-hint">From your recorded sessions</span>
+          </div>
+          <div class="chart-picker">
+            <label class="form-label" for="chartType">Visualization</label>
+            <select class="form-select form-select-sm" id="chartType">
+              {% for chart in CHART_TYPES %}
+                <option value="{{ chart.id }}"
+                        {% if chart.id == data.chart_type %}selected{% endif %}>
+                  {{ chart.name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
 
-        <div class="chart" role="img"
-             aria-label="Daily study minutes for the week of {{ data.week_start.strftime('%B %d') }}">
-          {% for day in data.days %}
-            <div class="chart-col{% if day.minutes == 0 %} is-empty{% endif %}{% if data.is_current and loop.index0 == data.today_index %} is-today{% endif %}">
-              <span class="chart-value">{% if day.minutes %}{{ day.label }}{% endif %}</span>
-              <div class="chart-bar-track">
-                <span class="chart-bar"
-                      style="height: {{ (day.minutes / data.max_minutes * 100)|round|int if day.minutes else 0 }}%"></span>
-              </div>
-              <span class="chart-label">{{ day.short }}</span>
-            </div>
-          {% endfor %}
+        <div class="chart-stage" id="chartStage" data-chart-type="{{ data.chart_type }}">
+          <canvas id="studyChart"
+                  role="img"
+                  aria-label="Weekly study time for the week of {{ data.week_start.strftime('%B %d') }}"></canvas>
+
+          <div class="chart-empty" id="chartEmpty" {% if data.total_minutes %}hidden{% endif %}>
+            <i class="bi bi-graph-up" aria-hidden="true"></i>
+            <p>No study time recorded for this week yet.</p>
+          </div>
+
+          <div class="chart-summary" id="chartSummary" hidden>
+            <table class="daily-table">
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Studied</th>
+                  <th scope="col" class="text-end">Goal</th>
+                </tr>
+              </thead>
+              <tbody id="summaryBody">
+                {% for day in data.days %}
+                  <tr>
+                    <th scope="row" class="fw-semibold">{{ day.name }}</th>
+                    <td>{{ day.date.strftime('%b %d') }}</td>
+                    <td>{{ day.label if day.minutes else '—' }}</td>
+                    <td class="text-end">
+                      {% if day.minutes >= 60 %}
+                        <span class="priority priority-low"><span class="priority-dot"></span>Met</span>
+                      {% elif day.minutes > 0 %}
+                        <span class="priority priority-medium"><span class="priority-dot"></span>{{ day.minutes }}m</span>
+                      {% else %}
+                        <span class="panel-hint">Off</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Total</th>
+                  <td>{{ data.week_end.strftime('%b %d') }}</td>
+                  <td id="summaryTotal">{{ data.total_label }}</td>
+                  <td class="text-end panel-hint">Weekly total</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -144,47 +193,7 @@
 </div>
 
 <div class="row g-4">
-  <div class="col-12 col-xl-7">
-    <div class="card panel h-100">
-      <div class="card-body p-4">
-        <div class="panel-head">
-          <h2 class="panel-title">Daily breakdown</h2>
-          <span class="panel-hint">{{ data.studied_days }} active day{{ '' if data.studied_days == 1 else 's' }}</span>
-        </div>
-
-        <table class="daily-table">
-          <thead>
-            <tr>
-              <th scope="col">Day</th>
-              <th scope="col">Date</th>
-              <th scope="col">Studied</th>
-              <th scope="col" class="text-end">Goal</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for day in data.days %}
-              <tr>
-                <th scope="row" class="fw-semibold">{{ day.name }}</th>
-                <td>{{ day.date.strftime('%b %d') }}</td>
-                <td>{{ day.label if day.minutes else '—' }}</td>
-                <td class="text-end">
-                  {% if day.minutes >= 60 %}
-                    <span class="priority priority-low"><span class="priority-dot"></span>Met</span>
-                  {% elif day.minutes > 0 %}
-                    <span class="priority priority-medium"><span class="priority-dot"></span>{{ day.minutes }}m</span>
-                  {% else %}
-                    <span class="panel-hint">Off</span>
-                  {% endif %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xl-5">
+  <div class="col-12 col-xl-8">
     <div class="card panel h-100">
       <div class="card-body p-4">
         <div class="panel-head">
@@ -230,4 +239,22 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INDEX_ANALYTICS = {
+    weekIso: {{ data.week_iso|tojson }},
+    labels: {{ data.chart_labels|tojson }},
+    dates: {{ data.chart_dates|tojson }},
+    minutes: {{ data.chart_minutes|tojson }},
+    values: {{ data.chart_values|tojson }},
+    totalLabel: {{ data.total_label|tojson }},
+    totalMinutes: {{ data.total_minutes|tojson }},
+    sessions: {{ data.sessions|tojson }},
+    chartType: {{ data.chart_type|tojson }}
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
 {% endblock %}

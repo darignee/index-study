@@ -1,4 +1,8 @@
+import os
+
 from flask import Flask, request
+from flask_login import current_user
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 
@@ -7,9 +11,29 @@ from .schema import upgrade_schema
 from .security import csrf_token, validate_csrf
 
 
+def _ensure_runtime_directories(app: Flask) -> None:
+    """Create the parent folder for a file-backed SQLite DB and uploads."""
+    uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
+    if uri.startswith("sqlite:///"):
+        path = uri[len("sqlite:///"):]
+        if path and path != ":memory:":
+            if not os.path.isabs(path):
+                path = os.path.join(app.instance_path, path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    upload_folder = app.config.get("UPLOAD_FOLDER")
+    if upload_folder:
+        os.makedirs(upload_folder, exist_ok=True)
+
+
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__, instance_relative_config=False)
     app.config.from_object(config_class)
+
+    # Render terminates TLS at its proxy and forwards the original scheme/host.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+
+    _ensure_runtime_directories(app)
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -28,8 +52,8 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["csrf_token"] = csrf_token
 
-    from .appearance import ALARMS, AMBIENTS, COURSE_COLORS, THEMES
-    from .services import DAY_NAMES, format_minutes, format_until
+    from .appearance import ALARMS, AMBIENTS, CHART_TYPES, COURSE_COLORS, THEMES
+    from .services import DAY_NAMES, format_minutes, format_until, trash_count
 
     @app.context_processor
     def inject_globals():
@@ -38,9 +62,13 @@ def create_app(config_class=Config) -> Flask:
             "ALARMS": ALARMS,
             "AMBIENTS": AMBIENTS,
             "COURSE_COLORS": COURSE_COLORS,
+            "CHART_TYPES": CHART_TYPES,
             "DAY_NAMES": DAY_NAMES,
             "format_minutes": format_minutes,
             "format_until": format_until,
+            "trash_count": trash_count(current_user.id)
+            if current_user.is_authenticated
+            else 0,
         }
 
     from .routes.analytics import analytics_bp
@@ -52,6 +80,7 @@ def create_app(config_class=Config) -> Flask:
     from .routes.settings import settings_bp
     from .routes.tasks import tasks_bp
     from .routes.timer import timer_bp
+    from .routes.trash import trash_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
@@ -62,6 +91,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(timer_bp)
     app.register_blueprint(quizzes_bp)
     app.register_blueprint(analytics_bp)
+    app.register_blueprint(trash_bp)
 
     with app.app_context():
         upgrade_schema()

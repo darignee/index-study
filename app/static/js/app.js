@@ -3,15 +3,100 @@
 (function () {
   "use strict";
 
-  /* Ask before destructive POSTs. */
-  document.addEventListener("submit", function (event) {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    const message = form.getAttribute("data-confirm");
-    if (message && !window.confirm(message)) {
-      event.preventDefault();
+  /* ---------- Custom destructive-action dialog ---------- */
+
+  const dialog = document.getElementById("confirmDialog");
+  const dialogTitle = document.getElementById("confirmTitle");
+  const dialogText = document.getElementById("confirmText");
+  const dialogNote = document.getElementById("confirmNote");
+  const dialogAction = document.getElementById("confirmAction");
+  const dialogIcon = document.getElementById("confirmIcon");
+  const dialogIconWrap = document.getElementById("confirmIconWrap");
+  let pendingForm = null;
+  let lastFocused = null;
+
+  function closeDialog() {
+    if (!dialog) return;
+    dialog.hidden = true;
+    document.body.classList.remove("confirm-open");
+    if (lastFocused && typeof lastFocused.focus === "function") {
+      lastFocused.focus();
     }
-  });
+    pendingForm = null;
+  }
+
+  function openDialog(form) {
+    if (!dialog) return;
+    pendingForm = form;
+    lastFocused = document.activeElement;
+    const danger = form.getAttribute("data-confirm-variant") === "danger";
+    dialogTitle.textContent =
+      form.getAttribute("data-confirm-title") ||
+      (danger ? "Delete permanently?" : "Move to Recently Deleted?");
+    dialogText.textContent =
+      form.getAttribute("data-confirm") || "Are you sure you want to delete this?";
+    dialogNote.textContent =
+      form.getAttribute("data-confirm-note") ||
+      (danger
+        ? "This action cannot be undone."
+        : "You can restore it later from Recently Deleted.");
+    dialogAction.textContent =
+      form.getAttribute("data-confirm-action") ||
+      (danger ? "Delete Permanently" : "Move to Recently Deleted");
+    dialogAction.className = "btn " + (danger ? "btn-danger" : "btn-primary");
+    dialogIcon.className =
+      "bi " + (form.getAttribute("data-confirm-icon") || "bi-trash3");
+    dialogIconWrap.classList.toggle("is-danger", danger);
+    dialog.hidden = false;
+    document.body.classList.add("confirm-open");
+    dialogAction.focus();
+  }
+
+  if (dialog) {
+    document.addEventListener("submit", function (event) {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (!form.hasAttribute("data-confirm")) return;
+      event.preventDefault();
+      openDialog(form);
+    });
+
+    dialog.querySelectorAll("[data-confirm-cancel]").forEach(function (button) {
+      button.addEventListener("click", closeDialog);
+    });
+
+    dialogAction.addEventListener("click", function () {
+      if (!pendingForm) return;
+      const form = pendingForm;
+      pendingForm = null;
+      dialog.hidden = true;
+      document.body.classList.remove("confirm-open");
+      HTMLFormElement.prototype.submit.call(form);
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (dialog.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDialog();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = dialog.querySelectorAll(
+        "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])"
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
 
   /* Course resource type: link vs file upload. */
   document.querySelectorAll("[data-resource-kind]").forEach(function (select) {

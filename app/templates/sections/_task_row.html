@@ -13,7 +13,7 @@
     <div class="task-line">
       <p class="task-title">{{ task.title }}</p>
       {{ ui.priority_badge(task.priority) }}
-      {% if task.course %}{{ ui.course_chip(task.course) }}{% endif %}
+      {% if task.course and not task.course.deleted_at %}{{ ui.course_chip(task.course) }}{% endif %}
     </div>
 
     {% if task.description %}
@@ -75,7 +75,9 @@
       <i class="bi bi-pencil" aria-hidden="true"></i>
     </button>
     <form method="post" action="{{ url_for('tasks.delete', task_id=task.id) }}"
-          data-confirm="Move “{{ task.title }}” to Recently Deleted?">
+          data-confirm="Are you sure you want to move “{{ task.title }}” to Recently Deleted?"
+          data-confirm-title="Move task to Recently Deleted?"
+          data-confirm-note="The task will disappear from your active list. You can restore it later from Recently Deleted.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ back }}">
       <button class="icon-btn" type="submit" title="Delete task" aria-label="Delete task">

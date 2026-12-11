@@ -14,7 +14,9 @@ timer_bp = Blueprint("timer", __name__, url_prefix="/timer")
 @login_required
 def index():
     courses = (
-        Course.query.filter_by(user_id=current_user.id).order_by(Course.code).all()
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(Course.code)
+        .all()
     )
     sessions = (
         StudySession.query.filter_by(user_id=current_user.id)
@@ -50,7 +52,7 @@ def complete():
             course = db.session.get(Course, int(course_id))
         except (TypeError, ValueError):
             course = None
-        if course is None or course.user_id != current_user.id:
+        if course is None or course.user_id != current_user.id or course.deleted_at is not None:
             course = None
 
     started_at = None
@@ -98,7 +100,7 @@ def manual():
     course_id = request.form.get("course_id", type=int)
     if course_id:
         course = db.session.get(Course, course_id)
-        if course is None or course.user_id != current_user.id:
+        if course is None or course.user_id != current_user.id or course.deleted_at is not None:
             course = None
 
     db.session.add(

@@ -119,7 +119,7 @@
                 <div class="plain-body">
                   <p class="plain-title">{{ task.title }}</p>
                   <p class="plain-meta">
-                    {% if task.course %}{{ task.course.code }} &middot; {% endif %}
+                    {% if task.course and not task.course.deleted_at %}{{ task.course.code }} &middot; {% endif %}
                     {% if task.deadline %}{{ task.deadline.strftime('%b %d, %H:%M') }}{% else %}No deadline{% endif %}
                   </p>
                 </div>

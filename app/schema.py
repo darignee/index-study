@@ -17,6 +17,7 @@ USER_COLUMNS = {
     "ambient_sound": "VARCHAR(32) NOT NULL DEFAULT 'none'",
     "ambient_volume": "INTEGER NOT NULL DEFAULT 35",
     "weekly_goal_hours": "FLOAT NOT NULL DEFAULT 10",
+    "analytics_chart": "VARCHAR(16) NOT NULL DEFAULT 'bar'",
 }
 
 
@@ -24,6 +25,11 @@ TABLE_COLUMNS = {
     "quiz_attempts": {
         "duration_seconds": "INTEGER",
     },
+    "courses": {"deleted_at": "DATETIME"},
+    "class_schedules": {"deleted_at": "DATETIME"},
+    "flashcards": {"deleted_at": "DATETIME"},
+    "quizzes": {"deleted_at": "DATETIME"},
+    "course_resources": {"deleted_at": "DATETIME"},
 }
 
 

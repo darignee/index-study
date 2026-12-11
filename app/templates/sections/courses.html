@@ -9,10 +9,15 @@
     <h1 class="page-title">Courses</h1>
     <p class="page-subtitle">Your enrolled courses, materials and study history.</p>
   </div>
-  <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
-          data-bs-target="#addCourse" aria-expanded="false" aria-controls="addCourse">
-    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add course
-  </button>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('trash.index') }}">
+      <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Recently deleted
+    </a>
+    <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
+            data-bs-target="#addCourse" aria-expanded="false" aria-controls="addCourse">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add course
+    </button>
+  </div>
 </div>
 
 <div class="collapse mb-4" id="addCourse">

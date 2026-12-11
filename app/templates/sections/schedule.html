@@ -10,6 +10,9 @@
     <p class="page-subtitle">Your weekly timetable and upcoming classes.</p>
   </div>
   <div class="d-flex gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('trash.index') }}">
+      <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Recently deleted
+    </a>
     <button class="btn btn-outline-dark btn-sm" id="enableReminders" type="button">
       <i class="bi bi-bell me-1" aria-hidden="true"></i>Class reminders
     </button>
@@ -25,8 +28,10 @@
     <div class="card-body p-4">
       <h2 class="panel-title mb-3">New class</h2>
       {% if courses %}
-        <form method="post" action="{{ url_for('schedule.create') }}">
+        <form method="post" action="{{ url_for('schedule.create') }}"
+              data-schedule-form data-entry-id="">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="schedule-conflict" data-schedule-error hidden></div>
           <div class="row g-3">
             <div class="col-12 col-md-4">
               <label class="form-label" for="class-course">Course</label>
@@ -136,7 +141,9 @@
                   <i class="bi bi-pencil" aria-hidden="true"></i>
                 </button>
                 <form method="post" action="{{ url_for('schedule.delete', entry_id=entry.id) }}"
-                      data-confirm="Remove {{ entry.course.code }} from {{ day_names[entry.day_of_week] }}?">
+                      data-confirm="Are you sure you want to remove {{ entry.course.code }} on {{ day_names[entry.day_of_week] }} from {{ entry.start_time.strftime('%H:%M') }} to {{ entry.end_time.strftime('%H:%M') }}?"
+                      data-confirm-title="Move class meeting to Recently Deleted?"
+                      data-confirm-note="Other meetings for this course and all other records will stay on your timetable.">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <button class="icon-btn icon-btn-xs" type="submit" title="Delete class" aria-label="Delete class">
                     <i class="bi bi-trash3" aria-hidden="true"></i>
@@ -146,8 +153,10 @@
             </article>
 
             <div class="collapse class-edit" id="editClass{{ entry.id }}">
-              <form method="post" action="{{ url_for('schedule.edit', entry_id=entry.id) }}">
+              <form method="post" action="{{ url_for('schedule.edit', entry_id=entry.id) }}"
+                    data-schedule-form data-entry-id="{{ entry.id }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="schedule-conflict" data-schedule-error hidden></div>
                 <select class="form-select form-select-sm mb-2" name="course_id" aria-label="Course">
                   {% for course in courses %}
                     <option value="{{ course.id }}" {% if course.id == entry.course_id %}selected{% endif %}>
@@ -162,9 +171,9 @@
                 </select>
                 <div class="d-flex gap-2 mb-2">
                   <input class="form-control form-control-sm" type="time" name="start_time"
-                         value="{{ entry.start_time.strftime('%H:%M') }}" aria-label="Start time">
+                         value="{{ entry.start_time.strftime('%H:%M') }}" aria-label="Start time" required>
                   <input class="form-control form-control-sm" type="time" name="end_time"
-                         value="{{ entry.end_time.strftime('%H:%M') }}" aria-label="End time">
+                         value="{{ entry.end_time.strftime('%H:%M') }}" aria-label="End time" required>
                 </div>
                 <input class="form-control form-control-sm mb-2" name="instructor"
                        value="{{ entry.instructor or '' }}" placeholder="Instructor" aria-label="Instructor">
@@ -192,6 +201,51 @@
 {% block scripts %}
 <script>
   (function () {
+    const entries = {{ schedule_json|tojson }};
+    const dayNames = {{ day_names|tojson }};
+
+    function minutes(value) {
+      const parts = value.split(':');
+      return Number(parts[0]) * 60 + Number(parts[1] || 0);
+    }
+
+    document.querySelectorAll('[data-schedule-form]').forEach(function (form) {
+      const errorBox = form.querySelector('[data-schedule-error]');
+      const entryId = form.getAttribute('data-entry-id') || '';
+
+      form.addEventListener('submit', function (event) {
+        const day = Number(form.querySelector('[name="day_of_week"]').value);
+        const start = form.querySelector('[name="start_time"]').value;
+        const end = form.querySelector('[name="end_time"]').value;
+        if (!start || !end) return;
+
+        if (start >= end) {
+          event.preventDefault();
+          errorBox.hidden = false;
+          errorBox.textContent = 'The end time must be after the start time.';
+          return;
+        }
+
+        const clash = entries.find(function (entry) {
+          if (String(entry.id) === String(entryId)) return false;
+          if (Number(entry.day) !== day) return false;
+          return minutes(start) < minutes(entry.end) && minutes(end) > minutes(entry.start);
+        });
+
+        if (clash) {
+          event.preventDefault();
+          errorBox.hidden = false;
+          errorBox.textContent =
+            'This overlaps with ' + clash.label + ' on ' + dayNames[day] +
+            ' from ' + clash.start + ' to ' + clash.end + '. Choose a different time.';
+          return;
+        }
+
+        errorBox.hidden = true;
+        errorBox.textContent = '';
+      });
+    });
+
     const classes = {{ today_classes|tojson }};
     const button = document.getElementById('enableReminders');
     if (!button) return;

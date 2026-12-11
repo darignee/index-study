@@ -14,6 +14,12 @@ from ..services import (
 main_bp = Blueprint("main", __name__)
 
 
+@main_bp.route("/healthz")
+def healthz():
+    """Lightweight health check for Render."""
+    return {"status": "ok"}
+
+
 @main_bp.route("/")
 def index():
     if current_user.is_authenticated:
@@ -40,7 +46,9 @@ def dashboard():
         upcoming=upcoming_classes(current_user.id, limit=3),
         pending=pending[:5],
         pending_count=pending_task_count(current_user.id),
-        courses=Course.query.filter_by(user_id=current_user.id)
+        courses=Course.query.filter_by(
+            user_id=current_user.id, deleted_at=None
+        )
         .order_by(Course.code)
         .all(),
     )

@@ -19,19 +19,50 @@ def parse_time(value: str):
         return None
 
 
-def owned_entry(entry_id: int) -> ClassSchedule:
+def owned_entry(entry_id: int, include_deleted: bool = False) -> ClassSchedule:
     entry = db.session.get(ClassSchedule, entry_id)
     if entry is None or entry.user_id != current_user.id:
         abort(404)
+    if entry.deleted_at is not None and not include_deleted:
+        abort(404)
     return entry
+
+
+def overlapping_entry(entry: ClassSchedule, day: int, start, end):
+    """Return another active meeting that overlaps the proposed time, if any."""
+    query = (
+        ClassSchedule.query.join(Course)
+        .filter(
+            ClassSchedule.user_id == current_user.id,
+            ClassSchedule.day_of_week == day,
+            ClassSchedule.deleted_at.is_(None),
+            Course.deleted_at.is_(None),
+            ClassSchedule.start_time < end,
+            ClassSchedule.end_time > start,
+        )
+    )
+    if entry.id is not None:
+        query = query.filter(ClassSchedule.id != entry.id)
+    return query.order_by(ClassSchedule.start_time).first()
+
+
+def conflict_message(entry: ClassSchedule, day: int, start, end) -> str | None:
+    conflict = overlapping_entry(entry, day, start, end)
+    if conflict is None:
+        return None
+    return (
+        f"This overlaps with {conflict.course.code} · {conflict.course.name} on "
+        f"{DAY_NAMES[day]} from {conflict.start_time.strftime('%H:%M')} to "
+        f"{conflict.end_time.strftime('%H:%M')}. Choose a different time."
+    )
 
 
 def apply_form(entry: ClassSchedule, form) -> str | None:
     """Populate an entry from form data. Returns an error message or None."""
     course_id = form.get("course_id", type=int)
     course = db.session.get(Course, course_id) if course_id else None
-    if course is None or course.user_id != current_user.id:
-        return "Choose one of your courses."
+    if course is None or course.user_id != current_user.id or course.deleted_at is not None:
+        return "Choose one of your active courses."
 
     try:
         day = int(form.get("day_of_week", -1))
@@ -47,6 +78,10 @@ def apply_form(entry: ClassSchedule, form) -> str | None:
     if start >= end:
         return "The end time must be after the start time."
 
+    conflict = conflict_message(entry, day, start, end)
+    if conflict:
+        return conflict
+
     entry.course_id = course.id
     entry.day_of_week = day
     entry.start_time = start
@@ -60,8 +95,12 @@ def apply_form(entry: ClassSchedule, form) -> str | None:
 @login_required
 def index():
     entries = (
-        ClassSchedule.query.filter_by(user_id=current_user.id)
-        .join(Course)
+        ClassSchedule.query.join(Course)
+        .filter(
+            ClassSchedule.user_id == current_user.id,
+            ClassSchedule.deleted_at.is_(None),
+            Course.deleted_at.is_(None),
+        )
         .order_by(ClassSchedule.day_of_week, ClassSchedule.start_time)
         .all()
     )
@@ -71,7 +110,9 @@ def index():
         grid[entry.day_of_week].append(entry)
 
     courses = (
-        Course.query.filter_by(user_id=current_user.id).order_by(Course.code).all()
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(Course.code)
+        .all()
     )
     now = datetime.now()
     upcoming = upcoming_classes(current_user.id, limit=5)
@@ -85,6 +126,18 @@ def index():
         if item["starts_at"].date() == now.date()
     ]
 
+    # Used by the browser to warn about a clash before the form is submitted.
+    schedule_json = [
+        {
+            "id": entry.id,
+            "day": entry.day_of_week,
+            "start": entry.start_time.strftime("%H:%M"),
+            "end": entry.end_time.strftime("%H:%M"),
+            "label": f"{entry.course.code} · {entry.course.name}",
+        }
+        for entry in entries
+    ]
+
     return render_template(
         "sections/schedule.html",
         grid=grid,
@@ -94,6 +147,7 @@ def index():
         upcoming=upcoming,
         today_classes=today_classes,
         class_count=len(entries),
+        schedule_json=schedule_json,
     )
 
 
@@ -108,7 +162,7 @@ def create():
 
     db.session.add(entry)
     db.session.commit()
-    flash("Class added to your timetable.", "success")
+    flash("Class meeting added to your timetable.", "success")
     return redirect(url_for("schedule.index"))
 
 
@@ -122,7 +176,7 @@ def edit(entry_id):
         return redirect(url_for("schedule.index"))
 
     db.session.commit()
-    flash("Class updated.", "success")
+    flash("Class meeting updated.", "success")
     return redirect(url_for("schedule.index"))
 
 
@@ -130,7 +184,7 @@ def edit(entry_id):
 @login_required
 def delete(entry_id):
     entry = owned_entry(entry_id)
-    db.session.delete(entry)
+    entry.deleted_at = datetime.utcnow()
     db.session.commit()
-    flash("Class removed from your timetable.", "info")
+    flash("Class meeting moved to Recently Deleted.", "info")
     return redirect(url_for("schedule.index"))

@@ -11,21 +11,31 @@ quizzes_bp = Blueprint("quizzes", __name__, url_prefix="/quizzes")
 
 def owned_course(course_id: int) -> Course:
     course = db.session.get(Course, course_id)
-    if course is None or course.user_id != current_user.id:
+    if course is None or course.user_id != current_user.id or course.deleted_at is not None:
         abort(404)
     return course
 
 
 def owned_quiz(quiz_id: int) -> Quiz:
     quiz = db.session.get(Quiz, quiz_id)
-    if quiz is None or quiz.course.user_id != current_user.id:
+    if (
+        quiz is None
+        or quiz.course.user_id != current_user.id
+        or quiz.deleted_at is not None
+        or quiz.course.deleted_at is not None
+    ):
         abort(404)
     return quiz
 
 
 def owned_card(card_id: int) -> Flashcard:
     card = db.session.get(Flashcard, card_id)
-    if card is None or card.course.user_id != current_user.id:
+    if (
+        card is None
+        or card.course.user_id != current_user.id
+        or card.deleted_at is not None
+        or card.course.deleted_at is not None
+    ):
         abort(404)
     return card
 
@@ -43,13 +53,19 @@ def _duration_seconds() -> int | None:
 @login_required
 def index():
     courses = (
-        Course.query.filter_by(user_id=current_user.id).order_by(Course.code).all()
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(Course.code)
+        .all()
     )
 
     course_data = []
     for course in courses:
         quizzes = []
-        for quiz in sorted(course.quizzes, key=lambda q: q.created_at, reverse=True):
+        for quiz in sorted(
+            [q for q in course.quizzes if q.deleted_at is None],
+            key=lambda q: q.created_at,
+            reverse=True,
+        ):
             latest = (
                 QuizAttempt.query.filter_by(quiz_id=quiz.id, user_id=current_user.id)
                 .order_by(QuizAttempt.completed_at.desc())
@@ -59,13 +75,18 @@ def index():
         course_data.append(
             {
                 "course": course,
-                "cards": len(course.flashcards),
+                "cards": len([card for card in course.flashcards if card.deleted_at is None]),
                 "quizzes": quizzes,
             }
         )
 
     attempts = (
-        QuizAttempt.query.filter_by(user_id=current_user.id)
+        QuizAttempt.query.join(Quiz)
+        .filter(
+            QuizAttempt.user_id == current_user.id,
+            Quiz.deleted_at.is_(None),
+            Quiz.course.has(Course.deleted_at.is_(None)),
+        )
         .order_by(QuizAttempt.completed_at.desc())
         .limit(10)
         .all()
@@ -85,13 +106,22 @@ def flashcards():
     course_id = request.args.get("course_id", type=int)
     course = owned_course(course_id) if course_id else None
 
-    query = Flashcard.query.join(Course).filter(Course.user_id == current_user.id)
+    query = (
+        Flashcard.query.join(Course)
+        .filter(
+            Course.user_id == current_user.id,
+            Course.deleted_at.is_(None),
+            Flashcard.deleted_at.is_(None),
+        )
+    )
     if course:
         query = query.filter(Flashcard.course_id == course.id)
     cards = query.order_by(Flashcard.created_at.asc()).all()
 
     courses = (
-        Course.query.filter_by(user_id=current_user.id).order_by(Course.code).all()
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(Course.code)
+        .all()
     )
     return render_template(
         "sections/flashcards_study.html",
@@ -139,9 +169,9 @@ def edit_card(card_id):
 def delete_card(card_id):
     card = owned_card(card_id)
     course_id = card.course_id
-    db.session.delete(card)
+    card.deleted_at = datetime.utcnow()
     db.session.commit()
-    flash("Flashcard deleted.", "info")
+    flash("Flashcard moved to Recently Deleted.", "info")
     return redirect(url_for("quizzes.flashcards", course_id=course_id))
 
 
@@ -152,7 +182,9 @@ def delete_card(card_id):
 @login_required
 def create_quiz():
     courses = (
-        Course.query.filter_by(user_id=current_user.id).order_by(Course.code).all()
+        Course.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .order_by(Course.code)
+        .all()
     )
 
     if request.method == "POST":
@@ -258,9 +290,9 @@ def submit(quiz_id):
 @login_required
 def delete_quiz(quiz_id):
     quiz = owned_quiz(quiz_id)
-    db.session.delete(quiz)
+    quiz.deleted_at = datetime.utcnow()
     db.session.commit()
-    flash("Quiz deleted.", "info")
+    flash("Quiz moved to Recently Deleted. Its results were kept.", "info")
     return redirect(url_for("quizzes.index"))
 
 
@@ -271,7 +303,12 @@ def delete_quiz(quiz_id):
 @login_required
 def attempts():
     rows = (
-        QuizAttempt.query.filter_by(user_id=current_user.id)
+        QuizAttempt.query.join(Quiz)
+        .filter(
+            QuizAttempt.user_id == current_user.id,
+            Quiz.deleted_at.is_(None),
+            Quiz.course.has(Course.deleted_at.is_(None)),
+        )
         .order_by(QuizAttempt.completed_at.desc())
         .all()
     )
@@ -280,7 +317,12 @@ def attempts():
 
 def owned_attempt(attempt_id: int) -> QuizAttempt:
     attempt = db.session.get(QuizAttempt, attempt_id)
-    if attempt is None or attempt.user_id != current_user.id:
+    if (
+        attempt is None
+        or attempt.user_id != current_user.id
+        or attempt.quiz.deleted_at is not None
+        or attempt.quiz.course.deleted_at is not None
+    ):
         abort(404)
     return attempt
 

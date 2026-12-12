@@ -41,13 +41,18 @@
                 {% endfor %}
               </select>
             </div>
-            <div class="col-6 col-md-4">
-              <label class="form-label" for="class-day">Day</label>
-              <select class="form-select" id="class-day" name="day_of_week" required>
+            <div class="col-12 col-md-4">
+              <label class="form-label">Days</label>
+              <div class="weekday-picker" role="group" aria-label="Class weekdays">
                 {% for name in day_names %}
-                  <option value="{{ loop.index0 }}" {% if loop.index0 == today_index %}selected{% endif %}>{{ name }}</option>
+                  <label class="weekday-chip">
+                    <input type="checkbox" name="days" value="{{ loop.index0 }}"
+                           {% if loop.index0 == today_index %}checked{% endif %}>
+                    <span>{{ name[:3] }}</span>
+                  </label>
                 {% endfor %}
-              </select>
+              </div>
+              <div class="form-text">Pick one or more weekdays. Each becomes its own meeting.</div>
             </div>
             <div class="col-3 col-md-2">
               <label class="form-label" for="class-start">Start</label>
@@ -214,9 +219,21 @@
       const entryId = form.getAttribute('data-entry-id') || '';
 
       form.addEventListener('submit', function (event) {
-        const day = Number(form.querySelector('[name="day_of_week"]').value);
+        const daySelect = form.querySelector('[name="day_of_week"]');
+        const dayBoxes = Array.from(form.querySelectorAll('[name="days"]'));
+        const days = daySelect
+          ? [Number(daySelect.value)]
+          : dayBoxes.filter(function (box) { return box.checked; }).map(function (box) {
+              return Number(box.value);
+            });
         const start = form.querySelector('[name="start_time"]').value;
         const end = form.querySelector('[name="end_time"]').value;
+        if (!days.length) {
+          event.preventDefault();
+          errorBox.hidden = false;
+          errorBox.textContent = 'Choose at least one weekday for this class.';
+          return;
+        }
         if (!start || !end) return;
 
         if (start >= end) {
@@ -226,19 +243,21 @@
           return;
         }
 
-        const clash = entries.find(function (entry) {
-          if (String(entry.id) === String(entryId)) return false;
-          if (Number(entry.day) !== day) return false;
-          return minutes(start) < minutes(entry.end) && minutes(end) > minutes(entry.start);
-        });
+        for (const day of days) {
+          const clash = entries.find(function (entry) {
+            if (String(entry.id) === String(entryId)) return false;
+            if (Number(entry.day) !== day) return false;
+            return minutes(start) < minutes(entry.end) && minutes(end) > minutes(entry.start);
+          });
 
-        if (clash) {
-          event.preventDefault();
-          errorBox.hidden = false;
-          errorBox.textContent =
-            'This overlaps with ' + clash.label + ' on ' + dayNames[day] +
-            ' from ' + clash.start + ' to ' + clash.end + '. Choose a different time.';
-          return;
+          if (clash) {
+            event.preventDefault();
+            errorBox.hidden = false;
+            errorBox.textContent =
+              'This overlaps with ' + clash.label + ' on ' + dayNames[day] +
+              ' from ' + clash.start + ' to ' + clash.end + '. Choose a different time.';
+            return;
+          }
         }
 
         errorBox.hidden = true;

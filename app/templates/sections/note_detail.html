@@ -1,0 +1,82 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}{{ note.title }} &middot; Notes &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+      {% if note.pinned %}<span class="note-badge"><i class="bi bi-pin-angle" aria-hidden="true"></i>Pinned</span>{% endif %}
+      {% if note.favorite %}<span class="note-badge"><i class="bi bi-star" aria-hidden="true"></i>Favorite</span>{% endif %}
+      {% if note.folder %}<span class="note-badge"><i class="bi bi-folder2" aria-hidden="true"></i>{{ note.folder }}</span>{% endif %}
+      {% if note.course %}{{ ui.course_chip(note.course) }}{% endif %}
+    </div>
+    <h1 class="page-title">{{ note.title }}</h1>
+    <p class="page-subtitle">
+      Updated {{ note.updated_at.strftime('%b %d, %Y · %H:%M') }}
+      {% if note.created_at %} · Created {{ note.created_at.strftime('%b %d, %Y') }}{% endif %}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('notes.index') }}">
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>All notes
+    </a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('notes.edit', note_id=note.id) }}">
+      <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-9">
+    <div class="card">
+      <div class="card-body p-4">
+        {% if note.content %}
+          <div class="note-content">{{ note.content|safe }}</div>
+        {% else %}
+          <p class="empty-inline mb-0">This note is empty. Choose Edit to start writing.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-3">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <h2 class="panel-title mb-3">Actions</h2>
+        <div class="d-flex flex-column gap-2">
+          <form method="post" action="{{ url_for('notes.pin', note_id=note.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-outline-dark btn-sm w-100" type="submit">
+              <i class="bi bi-pin-angle me-1" aria-hidden="true"></i>{{ 'Unpin' if note.pinned else 'Pin' }} note
+            </button>
+          </form>
+          <form method="post" action="{{ url_for('notes.favorite', note_id=note.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button class="btn btn-outline-dark btn-sm w-100" type="submit">
+              <i class="bi bi-star me-1" aria-hidden="true"></i>{{ 'Remove favorite' if note.favorite else 'Favorite' }}
+            </button>
+          </form>
+          <form method="post" action="{{ url_for('notes.delete', note_id=note.id) }}"
+                data-confirm="Move “{{ note.title }}” to Recently Deleted?"
+                data-confirm-title="Delete this note?"
+                data-confirm-note="The note is preserved and can be restored from Recently Deleted."
+                data-confirm-action="Delete Note">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-outline-dark btn-sm w-100" type="submit">
+              <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete note
+            </button>
+          </form>
+        </div>
+        <hr class="panel-divider">
+        <p class="form-text mb-0">
+          Notes are private to your account and are included in Recently Deleted until purged.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

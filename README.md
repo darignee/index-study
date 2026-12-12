@@ -1,13 +1,14 @@
 # Index
 
 An academic workspace for students, built with Flask, SQLite and SQLAlchemy. Courses,
-schedules, tasks, a study timer, flashcards and quizzes, and weekly analytics live in
-one interface. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the feature list, DSA
-mapping and business rules.
+schedules, tasks, a study timer, flashcards and quizzes, a calendar, assignments and
+exams, notes, daily study goals, focus mode, exam practice, a grade calculator and
+weekly analytics live in one interface. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the
+feature list, DSA mapping and business rules.
 
-**Current state:** complete. Accounts, all seven sections, the global study timer,
-themes, synthesized alarm/ambient audio and the public landing page are implemented and
-covered by the test suite.
+**Current state:** complete. Accounts, the seven navigation groups, the global study
+timer, themes, synthesized alarm/ambient/background-music audio, the public landing page
+and all academic planning tools are implemented and covered by the test suite.
 
 ---
 
@@ -69,21 +70,32 @@ run.py                    Development entry point
 app/
   __init__.py             App factory, blueprint registration, context globals
   extensions.py           SQLAlchemy and Flask-Login instances
-  models.py               Users, courses, schedule, tasks, sessions, quizzes
+  models.py               Users, courses, schedule, tasks, sessions, quizzes,
+                          calendar events, assessments, notes, goals, practice
+                          exams and grade records
   schema.py               Additive SQLite column upgrades
-  services.py             Streaks, analytics, upcoming classes, task ordering
-  appearance.py           Theme, alarm, ambient and course-color constants
+  services.py             Streaks, analytics, upcoming classes, task ordering, trash
+  academics.py            Academic counts, countdowns, goal progress and grades
+  rich_text.py            Allow-list sanitizer for the notes editor
+  appearance.py           Theme, alarm, ambient, music and course-color constants
   security.py             Session-based CSRF tokens
   routes/
     auth.py               Register, login, logout
     main.py               Landing page, dashboard
-    settings.py           Theme, audio and weekly-goal preferences
+    settings.py           Theme, nickname, audio/music and weekly-goal preferences
     courses.py            Courses, resources and file uploads
-    schedule.py           Weekly timetable
-    tasks.py              Tasks, soft delete, restore and purge
+    schedule.py           Weekly timetable and multi-day meeting creation
+    tasks.py              Tasks, subtasks, soft delete, restore and purge
+    calendar.py           Month/week/day calendar and personal events
+    assignments.py        Assignments, exams and linked tasks
+    notes.py              Notes, search, autosave and Recently Deleted
+    goals.py              Daily study goals and history
+    focus.py              Distraction-free focus workspace
+    practice.py           Practice exams copied from quiz questions
+    grades.py             Weighted/points grade calculator
     timer.py              Timer page and session-completion API
     flashcards.py         Flashcards, quizzes, attempts and history
-    analytics.py          Weekly statistics and goal progress
+    analytics.py          Weekly statistics, goals and chart selection
   templates/
     base.html             Document shell, theme attribute, audio config
     _macros.html          Brand, flashes, priority and course helpers
@@ -93,30 +105,38 @@ app/
     sections/             One template per section
   static/
     css/style.css         Design system and theme variables
-    js/app.js             Forms, flashcards, quiz builder
+    css/features.css      Calendar, notes, grades, practice and focus styles
+    js/app.js             Forms, flashcards, review tracking, quiz builder
     js/timer.js           Global timer, alarm sequencing, session saving
-    js/audio.js           Synthesized alarm and ambient sounds
+    js/audio.js           Synthesized alarm, ambient and background music
+    js/notes.js           Notes toolbar and autosave
+    js/practice.js        One-question-at-a-time practice flow
+    js/focus.js           Focus task, course and duration helpers
     img/logo.svg          Compass-and-needle "Index" mark
 tests/
   test_auth.py            Registration, login, logout, protected routes
   test_sections.py        Every section route and navigation state
   test_features.py        CRUD, soft delete, timer, quizzes, preferences, analytics
+  test_academic_features.py
+                          Calendar, subtasks, notes, goals, practice and grades
 ```
 
 ## Sections
 
-| Section | URL | Purpose |
+| Group | URL | Purpose |
 |---|---|---|
-| Dashboard | `/dashboard` | Welcome, today's classes, pending tasks, study hours |
-| Courses | `/courses/` | Courses, modules, resources and per-course pages |
-| Schedule | `/schedule/` | Weekly timetable, class details and upcoming view |
-| Tasks | `/tasks/` | Priorities, deadlines, completion and Recently Deleted |
-| Timer | `/timer/` | Pomodoro timer, session history, daily hours and streaks |
-| Quizzes | `/quizzes/` | Per-course flashcards and multiple-choice quizzes |
-| Analytics | `/analytics/` | Weekly study chart, averages, goal and consistency |
+| Dashboard | `/dashboard` | Greeting, classes, pending work, deadlines and daily goals |
+| Courses | `/courses/` | Courses, resources, and centralised course pages |
+| Calendar | `/calendar/` | Month, week and day views with classes and deadlines |
+| Schedule | `/schedule/` | Multi-day timetable and class details |
+| Tasks | `/tasks/` | Priorities, subtasks, completion and Recently Deleted |
+| Study Tools | `/assignments/` | Assignments and exams, notes, timer, quizzes, practice and focus |
+| Progress | `/goals/` | Study goals, analytics, grade calculator and target estimates |
 
-Every section is reachable directly from the top navigation in any order; there is no
-sequential or stage-based flow. Section URLs end in a trailing slash.
+Study Tools contains Assignments & Exams, Notes, Timer, Quizzes, Exam Practice and Focus
+Mode. Progress contains Study Goals, Analytics and the Grade Calculator. Every section is
+reachable from the top navigation in any order; there is no sequential or stage-based
+flow. Section URLs end in a trailing slash.
 
 ## Themes and audio
 

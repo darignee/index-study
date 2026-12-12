@@ -1,0 +1,78 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Profile settings &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Profile settings</h1>
+    <p class="page-subtitle">Personalise how Index greets you. Your login details stay the same.</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Nickname</h2>
+          <span class="panel-hint">Used in greetings</span>
+        </div>
+
+        <form method="post" action="{{ url_for('settings.profile') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label class="form-label" for="nickname">What should we call you?</label>
+            <input class="form-control" id="nickname" name="nickname"
+                   value="{{ current_user.nickname or '' }}" maxlength="60"
+                   placeholder="{{ current_user.full_name.split()[0] }}"
+                   autocomplete="nickname">
+            <div class="form-text">
+              Leave this empty to use your first name, <strong>{{ current_user.full_name.split()[0] }}</strong>.
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Save nickname</button>
+        </form>
+
+        <hr class="panel-divider">
+
+        <div class="profile-readonly">
+          <div>
+            <p class="stat-label mb-1">Name</p>
+            <p class="mb-0">{{ current_user.full_name }}</p>
+          </div>
+          <div>
+            <p class="stat-label mb-1">Email / login</p>
+            <p class="mb-0">{{ current_user.email }}</p>
+          </div>
+        </div>
+        <p class="form-text mt-3 mb-0">
+          Changing your nickname does not change your name, email or how you sign in.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Preview</h2>
+        </div>
+        <div class="profile-preview">
+          <span class="avatar">{{ current_user.initials }}</span>
+          <div>
+            <p class="profile-preview-greeting">Welcome back, {{ current_user.greeting_name }}</p>
+            <p class="profile-preview-name">{{ current_user.display_name }} &middot; {{ current_user.email }}</p>
+          </div>
+        </div>
+        <p class="form-text mt-3 mb-0">
+          Your nickname appears in the dashboard greeting, the navigation bar and
+          welcome messages. Nothing else about your account changes.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -3,12 +3,15 @@
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
+from .academics import ASSESSMENT_CATEGORY_NAMES
 from .extensions import db
 from .models import (
+    Assessment,
     ClassSchedule,
     Course,
     CourseResource,
     Flashcard,
+    Note,
     Quiz,
     StudySession,
     Task,
@@ -203,6 +206,8 @@ TRASH_KIND_LABELS = {
     "card": "Flashcard",
     "quiz": "Quiz",
     "resource": "Resource",
+    "note": "Note",
+    "assessment": "Assignment / exam",
 }
 
 TRASH_ICONS = {
@@ -212,6 +217,8 @@ TRASH_ICONS = {
     "card": "bi-layers",
     "quiz": "bi-ui-checks",
     "resource": "bi-folder2-open",
+    "note": "bi-journal-text",
+    "assessment": "bi-clipboard2-pulse",
 }
 
 
@@ -335,6 +342,38 @@ def trash_items(user_id: int) -> list[dict]:
             resource.title,
             f"{kind.title()} resource",
             resource.course.code,
+        )
+
+    for note in (
+        Note.query.filter_by(user_id=user_id)
+        .filter(Note.deleted_at.isnot(None))
+        .all()
+    ):
+        detail = "Personal note"
+        if note.folder:
+            detail = f"Folder: {note.folder}"
+        add(
+            "note",
+            note,
+            note.title,
+            detail,
+            note.course.code if note.course else "",
+        )
+
+    for assessment in (
+        Assessment.query.filter_by(user_id=user_id)
+        .filter(Assessment.deleted_at.isnot(None))
+        .all()
+    ):
+        detail = ASSESSMENT_CATEGORY_NAMES.get(assessment.category, "Requirement")
+        if assessment.due_at:
+            detail += f" · due {assessment.due_at.strftime('%b %d, %Y %H:%M')}"
+        add(
+            "assessment",
+            assessment,
+            assessment.title,
+            detail,
+            assessment.course.code if assessment.course else "",
         )
 
     items.sort(key=lambda item: (item["deleted_at"] or datetime.min), reverse=True)

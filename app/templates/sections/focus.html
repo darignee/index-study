@@ -1,0 +1,158 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Focus Mode &middot; Index{% endblock %}
+
+{% block page %}
+<div class="focus-head">
+  <div>
+    <p class="eyebrow mb-2">Focus mode</p>
+    <h1 class="page-title">One thing at a time.</h1>
+    <p class="page-subtitle">Choose a task and course, then run the shared study timer. Your timer keeps running if you leave this page.</p>
+  </div>
+  <a class="btn btn-outline-dark btn-sm" href="{{ url_for('timer.index') }}">
+    <i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Full timer
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-xl-7">
+    <div class="card focus-card">
+      <div class="card-body p-4 p-lg-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="timer-phase" id="timerPhase">Study session</span>
+          <span class="timer-status" id="timerStatus">Ready</span>
+        </div>
+
+        <div class="timer-display" id="timerDisplay" role="timer" aria-live="off">25:00</div>
+        <div class="timer-progress" aria-hidden="true">
+          <div class="timer-progress-bar" id="timerProgressBar"></div>
+        </div>
+
+        <div class="preset-row mt-3" role="group" aria-label="Quick durations">
+          {% for minutes in [15, 25, 45, 60] %}
+            <button class="preset-chip" type="button" data-focus-preset="{{ minutes }}">{{ minutes }} min</button>
+          {% endfor %}
+        </div>
+
+        <div class="row g-3 mt-2">
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="focusTask">Focus on a task</label>
+            <select class="form-select" id="focusTask">
+              <option value="">No specific task</option>
+              {% for task in tasks %}
+                <option value="{{ task.id }}" data-course="{{ task.course_id or '' }}">
+                  {{ task.title }}{% if task.course %} · {{ task.course.code }}{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="timerCourse">Course for this session</label>
+            <select class="form-select" id="timerCourse">
+              <option value="">No course</option>
+              {% for course in courses %}
+                <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="studyMinutes">Study (min)</label>
+            <input class="form-control" id="studyMinutes" type="number" min="1" max="180" value="25">
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="breakMinutes">Break (min)</label>
+            <input class="form-control" id="breakMinutes" type="number" min="0" max="60" value="5">
+          </div>
+        </div>
+
+        <div class="form-check mt-3">
+          <input class="form-check-input" type="checkbox" id="ambientEnable"
+                 {% if current_user.ambient_sound != 'none' %}checked{% endif %}>
+          <label class="form-check-label" for="ambientEnable">
+            Play background sound during the session
+          </label>
+        </div>
+
+        <div class="timer-actions mt-4">
+          <button class="btn btn-primary px-4 py-2" id="timerStart" type="button">
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start
+          </button>
+          <button class="btn btn-outline-dark px-4 py-2" id="timerReset" type="button">
+            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset
+          </button>
+          <a class="btn btn-outline-dark px-4 py-2" href="{{ url_for('main.dashboard') }}">
+            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Exit focus
+          </a>
+        </div>
+
+        <p class="timer-note">
+          Only completed study blocks are recorded. Pausing or leaving Focus Mode never saves
+          an incomplete session, and the timer continues in the background.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Today</h2>
+          <a class="panel-link" href="{{ url_for('goals.index') }}">Goals</a>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <p class="stat-label">Studied</p>
+            <p class="stat-value" id="todayStudy">{{ overview.today_label }}</p>
+            <p class="stat-note">{{ overview.goal_percent }}% of the 1h goal</p>
+          </div>
+          <div class="col-6">
+            <p class="stat-label">Streak</p>
+            <p class="stat-value"><span id="currentStreak">{{ overview.current_streak }}</span> <span id="streakChipWord">day{{ '' if overview.current_streak == 1 else 's' }}</span></p>
+            <p class="stat-note">Keep it going</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Open tasks</h2>
+          <a class="panel-link" href="{{ url_for('tasks.index') }}">All tasks</a>
+        </div>
+        {% if tasks %}
+          <ul class="focus-task-list">
+            {% for task in tasks[:8] %}
+              <li class="focus-task">
+                <button class="focus-task-pick" type="button"
+                        data-focus-task="{{ task.id }}"
+                        data-focus-course="{{ task.course_id or '' }}">
+                  <span class="priority-dot priority-{{ task.priority }}" aria-hidden="true"></span>
+                  <span class="focus-task-title">{{ task.title }}</span>
+                  {% if task.course %}<span class="focus-task-course">{{ task.course.code }}</span>{% endif %}
+                </button>
+                <form method="post" action="{{ url_for('tasks.complete', task_id=task.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="next" value="{{ url_for('focus.index') }}">
+                  <button class="icon-btn icon-btn-xs" type="submit"
+                          aria-label="Complete {{ task.title }}">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                  </button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline mb-0">No open tasks. Add one in <a href="{{ url_for('tasks.index') }}">Tasks</a>.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/focus.js') }}"></script>
+{% endblock %}

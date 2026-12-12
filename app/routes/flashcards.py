@@ -175,6 +175,21 @@ def delete_card(card_id):
     return redirect(url_for("quizzes.flashcards", course_id=course_id))
 
 
+@quizzes_bp.route("/flashcards/<int:card_id>/review", methods=["POST"])
+@login_required
+def review_card(card_id):
+    """Record a flashcard review for daily goal tracking."""
+    card = owned_card(card_id)
+    from ..models import FlashcardReview
+
+    db.session.add(
+        FlashcardReview(user_id=current_user.id, flashcard_id=card.id)
+    )
+    db.session.commit()
+    return {"ok": True, "card_id": card.id}
+
+
+
 # ---------- Quizzes ----------
 
 

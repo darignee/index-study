@@ -1,0 +1,324 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Calendar &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Calendar</h1>
+    <p class="page-subtitle">Classes, deadlines, assessments and personal events in one timeline.</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
+          data-bs-target="#addEvent" aria-expanded="false" aria-controls="addEvent">
+    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add event
+  </button>
+</div>
+
+<div class="collapse mb-4" id="addEvent">
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="panel-title mb-3">New personal event</h2>
+      <form method="post" action="{{ url_for('calendar.create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        <input type="hidden" name="next" value="{{ url_for('calendar.index', view=view, date=anchor.isoformat()) }}">
+        <div class="row g-3">
+          <div class="col-12 col-lg-5">
+            <label class="form-label" for="e-title">Title</label>
+            <input class="form-control" id="e-title" name="title" maxlength="200" required
+                   placeholder="Study group, dentist, revision block…">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="e-category">Category</label>
+            <select class="form-select" id="e-category" name="category">
+              {% for item in event_categories %}
+                <option value="{{ item.id }}">{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-4">
+            <label class="form-label" for="e-course">Course</label>
+            <select class="form-select" id="e-course" name="course_id">
+              <option value="">No course</option>
+              {% for course in courses %}
+                <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="e-date">Date</label>
+            <input class="form-control" id="e-date" type="date" name="start_date"
+                   value="{{ anchor.isoformat() }}" required>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="e-start">Start</label>
+            <input class="form-control" id="e-start" type="time" name="start_time" value="09:00">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="e-end">End</label>
+            <input class="form-control" id="e-end" type="time" name="end_time" value="10:00">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="e-reminder">Reminder</label>
+            <select class="form-select" id="e-reminder" name="reminder_minutes">
+              <option value="0">None</option>
+              <option value="15">15 minutes before</option>
+              <option value="60">1 hour before</option>
+              <option value="1440">1 day before</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="e-description">Description</label>
+            <input class="form-control" id="e-description" name="description" maxlength="5000">
+          </div>
+          <div class="col-12 col-lg-3 d-flex align-items-end">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="e-allday" name="all_day">
+              <label class="form-check-label" for="e-allday">All day</label>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary mt-4" type="submit">Add event</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="calendar-toolbar">
+  <div class="calendar-nav">
+    <a class="icon-btn" href="{{ url_for('calendar.index', view=view, date=prev_date) }}"
+       aria-label="Previous {{ view }}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+    <h2 class="calendar-title">{{ title_label }}</h2>
+    <a class="icon-btn" href="{{ url_for('calendar.index', view=view, date=next_date) }}"
+       aria-label="Next {{ view }}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('calendar.index', view=view, date=today_date) }}">Today</a>
+  </div>
+  <div class="view-switch" role="tablist" aria-label="Calendar view">
+    {% for key, label in [('month', 'Month'), ('week', 'Week'), ('day', 'Day')] %}
+      <a class="view-switch-btn{% if view == key %} is-active{% endif %}"
+         href="{{ url_for('calendar.index', view=key, date=anchor.isoformat()) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if view == 'month' %}
+  <div class="calendar-month card">
+    <div class="calendar-weekdays">
+      {% for name in day_names %}<span>{{ name[:3] }}</span>{% endfor %}
+    </div>
+    {% for week in weeks %}
+      <div class="calendar-week">
+        {% for day in week %}
+          <div class="calendar-cell{% if day.date.month != anchor.month %} is-outside{% endif %}{% if day.date == today %} is-today{% endif %}">
+            <a class="calendar-daynum" href="{{ url_for('calendar.index', view='day', date=day.date.isoformat()) }}">
+              {{ day.date.day }}
+            </a>
+            <div class="calendar-events">
+              {% for event in day.events[:3] %}
+                <a class="event-chip {{ event.class }}{% if event.completed %} is-complete{% endif %}"
+                   href="{{ event.url }}"
+                   title="{{ event.title }}{% if event.subtitle %} · {{ event.subtitle }}{% endif %}">
+                  <span class="event-chip-time">{{ event.time_label }}</span>
+                  <span class="event-chip-title">{{ event.title }}</span>
+                </a>
+              {% endfor %}
+              {% if day.events|length > 3 %}
+                <a class="event-more" href="{{ url_for('calendar.index', view='day', date=day.date.isoformat()) }}">
+                  +{{ day.events|length - 3 }} more
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+
+{% elif view == 'week' %}
+  <div class="calendar-week-grid card">
+    {% for day in days %}
+      <div class="calendar-week-col{% if day.date == today %} is-today{% endif %}">
+        <a class="calendar-week-head" href="{{ url_for('calendar.index', view='day', date=day.date.isoformat()) }}">
+          <span class="calendar-week-name">{{ day_names[day.date.weekday()] }}</span>
+          <span class="calendar-week-date">{{ day.date.strftime('%b %d') }}</span>
+        </a>
+        <div class="calendar-events">
+          {% for event in day.events %}
+            <a class="event-chip {{ event.class }}{% if event.completed %} is-complete{% endif %}"
+               href="{{ event.url }}"
+               title="{{ event.title }}{% if event.subtitle %} · {{ event.subtitle }}{% endif %}">
+              <span class="event-chip-time">{{ event.time_label }}</span>
+              <span class="event-chip-title">{{ event.title }}</span>
+            </a>
+          {% endfor %}
+          {% if not day.events %}<p class="calendar-empty">No events</p>{% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+{% else %}
+  <div class="row g-4">
+    <div class="col-12 col-lg-8">
+      {% set day = days[0] %}
+      <div class="card">
+        <div class="card-body p-4">
+          <div class="panel-head">
+            <h2 class="panel-title">{{ anchor.strftime('%A, %B %d, %Y') }}</h2>
+            <span class="panel-hint">{{ day.events|length }} item{{ '' if day.events|length == 1 else 's' }}</span>
+          </div>
+
+          {% if day.events %}
+            <ul class="day-event-list">
+              {% for event in day.events %}
+                <li class="day-event{% if event.completed %} is-complete{% endif %}">
+                  <span class="event-dot {{ event.class }}" aria-hidden="true"></span>
+                  <div class="day-event-body">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                      <span class="category-chip {{ event.class }}">{{ event.category_name }}</span>
+                      <span class="day-event-time">{{ event.time_label }}</span>
+                    </div>
+                    <p class="day-event-title">{{ event.title }}</p>
+                    {% if event.subtitle %}<p class="day-event-sub">{{ event.subtitle }}</p>{% endif %}
+                    {% if event.description %}<p class="day-event-sub">{{ event.description }}</p>{% endif %}
+                    <a class="day-event-link" href="{{ event.url }}">Open</a>
+                  </div>
+
+                  {% if event.editable %}
+                    <div class="day-event-actions">
+                      <button class="btn btn-outline-dark btn-sm" type="button"
+                              data-bs-toggle="collapse" data-bs-target="#editEvent{{ event.id }}"
+                              aria-expanded="false" aria-controls="editEvent{{ event.id }}">
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                      </button>
+                      <form method="post" action="{{ url_for('calendar.delete', event_id=event.id) }}"
+                            data-confirm="Delete “{{ event.title }}”?"
+                            data-confirm-title="Delete this event?"
+                            data-confirm-note="This removes the personal event from your calendar."
+                            data-confirm-action="Delete">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-outline-dark btn-sm" type="submit" aria-label="Delete event">
+                          <i class="bi bi-trash3" aria-hidden="true"></i>
+                        </button>
+                      </form>
+                    </div>
+                  {% endif %}
+
+                  {% if event.editable %}
+                    <div class="collapse day-event-edit" id="editEvent{{ event.id }}">
+                      <form method="post" action="{{ url_for('calendar.edit', event_id=event.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ request.full_path }}">
+                        <div class="row g-2">
+                          <div class="col-12 col-lg-6">
+                            <label class="form-label">Title</label>
+                            <input class="form-control form-control-sm" name="title"
+                                   value="{{ event.title }}" maxlength="200" required>
+                          </div>
+                          <div class="col-6 col-lg-3">
+                            <label class="form-label">Category</label>
+                            <select class="form-select form-select-sm" name="category">
+                              {% for item in event_categories %}
+                                <option value="{{ item.id }}" {% if event.category == item.id %}selected{% endif %}>{{ item.name }}</option>
+                              {% endfor %}
+                            </select>
+                          </div>
+                          <div class="col-6 col-lg-3">
+                            <label class="form-label">Course</label>
+                            <select class="form-select form-select-sm" name="course_id">
+                              <option value="">No course</option>
+                              {% for course in courses %}
+                                <option value="{{ course.id }}" {% if event.course_id == course.id %}selected{% endif %}>{{ course.code }}</option>
+                              {% endfor %}
+                            </select>
+                          </div>
+                          <div class="col-6 col-lg-3">
+                            <label class="form-label">Date</label>
+                            <input class="form-control form-control-sm" type="date" name="start_date"
+                                   value="{{ event.start.strftime('%Y-%m-%d') }}" required>
+                          </div>
+                          <div class="col-6 col-lg-3">
+                            <label class="form-label">Start</label>
+                            <input class="form-control form-control-sm" type="time" name="start_time"
+                                   value="{{ event.start.strftime('%H:%M') }}">
+                          </div>
+                          <div class="col-6 col-lg-3">
+                            <label class="form-label">End</label>
+                            <input class="form-control form-control-sm" type="time" name="end_time"
+                                   value="{{ event.end.strftime('%H:%M') if event.end else '' }}">
+                          </div>
+                          <div class="col-6 col-lg-3">
+                            <label class="form-label">Reminder</label>
+                            <select class="form-select form-select-sm" name="reminder_minutes">
+                              {% for mins, label in [(0, 'None'), (15, '15 minutes'), (60, '1 hour'), (1440, '1 day')] %}
+                                <option value="{{ mins }}" {% if event.reminder_minutes == mins %}selected{% endif %}>{{ label }}</option>
+                              {% endfor %}
+                            </select>
+                          </div>
+                          <div class="col-12">
+                            <label class="form-label">Description</label>
+                            <input class="form-control form-control-sm" name="description"
+                                   value="{{ event.description or '' }}" maxlength="5000">
+                          </div>
+                          <div class="col-12">
+                            <div class="form-check">
+                              <input class="form-check-input" type="checkbox" id="allDay{{ event.id }}"
+                                     name="all_day" {% if event.all_day %}checked{% endif %}>
+                              <label class="form-check-label" for="allDay{{ event.id }}">All day</label>
+                            </div>
+                          </div>
+                        </div>
+                        <button class="btn btn-primary btn-sm mt-3" type="submit">Save event</button>
+                      </form>
+                    </div>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            {{ ui.empty_state("bi-calendar2-week", "Nothing scheduled", "Add a personal event or create assignments and tasks to see them here.") }}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+      <div class="card panel">
+        <div class="card-body p-4">
+          <div class="panel-head">
+            <h2 class="panel-title">Reminders</h2>
+          </div>
+          {% if upcoming_reminders %}
+            <ul class="plain-list">
+              {% for event in upcoming_reminders %}
+                <li class="plain-row">
+                  <span class="event-dot {{ event.class }}" aria-hidden="true"></span>
+                  <div class="plain-body">
+                    <p class="plain-title">{{ event.title }}</p>
+                    <p class="plain-meta">
+                      {{ event.start.strftime('%b %d, %H:%M') }}
+                      {% if event.reminder_minutes %} · {{ event.reminder_minutes }} min before{% endif %}
+                    </p>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="empty-inline mb-0">
+              Personal events with reminders will appear here.
+            </p>
+          {% endif %}
+          <hr class="panel-divider">
+          <h3 class="panel-subtitle">Categories</h3>
+          <div class="event-legend">
+            {% for item in event_categories %}
+              <span class="legend-item"><span class="event-dot {{ item.class }}" aria-hidden="true"></span>{{ item.name }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

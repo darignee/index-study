@@ -122,12 +122,26 @@
     if (!card || !Array.isArray(window.FLASHCARDS) || !window.FLASHCARDS.length) return;
     const fronts = window.FLASHCARDS;
     const backs = window.FLASHCARD_BACKS || [];
+    const ids = window.FLASHCARD_IDS || [];
     const frontEl = document.getElementById("cardFront");
     const backEl = document.getElementById("cardBack");
     const counter = document.getElementById("cardCounter");
     const prev = document.getElementById("cardPrev");
     const next = document.getElementById("cardNext");
     let index = 0;
+    const reviewed = new Set();
+
+    function recordReview(nextIndex) {
+      const cardId = ids[nextIndex];
+      if (!cardId || reviewed.has(cardId)) return;
+      reviewed.add(cardId);
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      const token = meta ? meta.getAttribute("content") : "";
+      fetch("/quizzes/flashcards/" + cardId + "/review", {
+        method: "POST",
+        headers: { "X-CSRF-Token": token },
+      }).catch(function () {});
+    }
 
     function show(nextIndex, flip) {
       index = (nextIndex + fronts.length) % fronts.length;
@@ -137,10 +151,12 @@
       if (counter) {
         counter.textContent = "Card " + (index + 1) + " of " + fronts.length;
       }
+      recordReview(index);
     }
 
     function flip() {
       card.classList.toggle("is-flipped");
+      recordReview(index);
     }
 
     card.addEventListener("click", flip);
@@ -211,7 +227,7 @@
   }
 
   /* Volume read-outs. */
-  [["alarmVolume", "alarmVolumeOut"], ["ambientVolume", "ambientVolumeOut"]].forEach(
+  [["alarmVolume", "alarmVolumeOut"], ["ambientVolume", "ambientVolumeOut"], ["bgMusicVolume", "bgMusicVolumeOut"]].forEach(
     function (pair) {
       const input = document.getElementById(pair[0]);
       const output = document.getElementById(pair[1]);

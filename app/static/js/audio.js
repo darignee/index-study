@@ -18,14 +18,19 @@
     alarmMuted: body.dataset.alarmMuted === "1",
     ambientSound: body.dataset.ambientSound || "none",
     ambientVolume: Number(body.dataset.ambientVolume || 35),
+    bgMusic: body.dataset.bgMusic || "none",
+    bgMusicVolume: Number(body.dataset.bgMusicVolume || 40),
+    bgMusicEnabled: body.dataset.bgMusicEnabled === "1",
   };
 
   let ctx = null;
   let ambientGain = null;
   let alarmGain = null;
+  let musicGain = null;
   let noiseBuffers = {};
   let ambient = { name: null, playing: false, sources: [], nodes: [], timers: [] };
   let alarm = { active: false, timer: null, preview: null };
+  let music = { name: null, playing: false, sources: [], nodes: [], timers: [] };
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -42,6 +47,9 @@
       alarmGain = ctx.createGain();
       alarmGain.gain.value = 0;
       alarmGain.connect(ctx.destination);
+      musicGain = ctx.createGain();
+      musicGain.gain.value = 0;
+      musicGain.connect(ctx.destination);
     }
     if (ctx.state === "suspended") {
       ctx.resume().catch(function () {});
@@ -248,6 +256,8 @@
       return;
     }
 
+    /* A study session only has one background bed at a time. */
+    stopMusic(true);
     stopAmbient(true);
     ambient.playing = true;
     ambient.name = name;
@@ -271,6 +281,181 @@
       );
     }
     rememberAmbient();
+  }
+
+  /* ---------- Background music ----------
+     Generated with the Web Audio API so no media files need to be hosted.
+     Starting music stops white noise, and starting white noise stops music, so
+     the two beds never overlap. The alarm has its own gain and is unaffected.
+  */
+
+  function clearMusicNodes() {
+    music.sources.forEach(function (source) {
+      try { source.stop(); } catch (error) {}
+    });
+    music.nodes.forEach(function (node) {
+      try { node.disconnect(); } catch (error) {}
+    });
+    music.timers.forEach(function (timer) {
+      clearInterval(timer);
+      clearTimeout(timer);
+    });
+    music.sources = [];
+    music.nodes = [];
+    music.timers = [];
+  }
+
+  function stopMusic(immediate) {
+    const c = ctx;
+    if (!c) return;
+    music.playing = false;
+    music.name = null;
+    if (musicGain) {
+      const now = c.currentTime;
+      musicGain.gain.cancelScheduledValues(now);
+      musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+      if (immediate) {
+        musicGain.gain.linearRampToValueAtTime(0.0001, now + 0.02);
+        clearMusicNodes();
+      } else {
+        musicGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+        setTimeout(clearMusicNodes, 600);
+      }
+    }
+  }
+
+  function musicTone(freq, duration, type, peak, delay) {
+    if (!ctx || !musicGain || !music.playing) return;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = type || "sine";
+    oscillator.frequency.value = freq;
+    oscillator.connect(gain);
+    gain.connect(musicGain);
+    const at = ctx.currentTime + (delay || 0);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(peak || 0.15, at + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    oscillator.start(at);
+    oscillator.stop(at + duration + 0.05);
+    music.sources.push(oscillator);
+    music.nodes.push(gain);
+    oscillator.onended = function () {
+      const position = music.sources.indexOf(oscillator);
+      if (position >= 0) music.sources.splice(position, 1);
+    };
+  }
+
+  function musicChord(freqs, duration, type, peak) {
+    freqs.forEach(function (freq, index) {
+      musicTone(freq, duration, type, peak, index * 0.08);
+    });
+  }
+
+  const pianoNotes = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23];
+  let pianoStep = 0;
+
+  function musicPattern(name) {
+    if (!music.playing) return;
+    if (name === "calm") {
+      musicChord([261.63, 329.63, 392.00], 7.2, "sine", 0.13);
+      musicChord([523.25], 5.8, "sine", 0.06);
+    } else if (name === "lofi") {
+      musicChord([220.00, 261.63, 329.63], 3.4, "triangle", 0.10);
+      musicChord([196.00, 246.94, 293.66], 3.2, "triangle", 0.06);
+    } else if (name === "piano") {
+      const freq = pianoNotes[pianoStep % pianoNotes.length];
+      pianoStep += 1;
+      musicTone(freq, 1.4, "triangle", 0.20, 0);
+      if (pianoStep % 4 === 0) {
+        musicTone(freq * 2, 1.1, "sine", 0.08, 0.18);
+      }
+    } else if (name === "ambient") {
+      musicChord([110.00, 164.81, 220.00], 9.2, "sine", 0.11);
+      musicTone(329.63 + Math.random() * 40, 5.5, "sine", 0.045, 2.0);
+    } else if (name === "nature") {
+      musicTone(880 + Math.random() * 500, 0.18, "sine", 0.05, 0);
+      if (Math.random() > 0.55) {
+        musicTone(1200 + Math.random() * 600, 0.14, "sine", 0.04, 0.28);
+      }
+    }
+  }
+
+  function startNatureBed() {
+    const c = ensure();
+    if (!c || !musicGain) return;
+    const source = c.createBufferSource();
+    source.buffer = noiseBuffer(true);
+    source.loop = true;
+    const filter = c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1400;
+    const level = c.createGain();
+    level.gain.value = 0.10;
+    source.connect(filter);
+    filter.connect(level);
+    level.connect(musicGain);
+    source.start();
+    music.sources.push(source);
+    music.nodes.push(filter, level);
+  }
+
+  function startMusic(name, volume) {
+    if (!name || name === "none") {
+      stopMusic(true);
+      return;
+    }
+    const c = ensure();
+    if (!c || !musicGain) return;
+    if (music.playing && music.name === name) {
+      setMusicVolume(volume);
+      return;
+    }
+
+    stopAmbient(true);
+    stopMusic(true);
+    music.playing = true;
+    music.name = name;
+    defaults.bgMusic = name;
+    defaults.bgMusicVolume = clamp(Number(volume) || 0, 0, 100);
+
+    const now = c.currentTime;
+    musicGain.gain.cancelScheduledValues(now);
+    musicGain.gain.setValueAtTime(0.0001, now);
+    musicGain.gain.linearRampToValueAtTime(
+      defaults.bgMusicVolume / 100 * 0.7,
+      now + 0.8
+    );
+
+    if (name === "nature") startNatureBed();
+    musicPattern(name);
+
+    const interval =
+      name === "piano" ? 760
+      : name === "lofi" ? 3800
+      : name === "calm" ? 7600
+      : name === "ambient" ? 9000
+      : 2600;
+    music.timers.push(setInterval(function () { musicPattern(name); }, interval));
+  }
+
+  function setMusicVolume(volume) {
+    defaults.bgMusicVolume = clamp(Number(volume) || 0, 0, 100);
+    if (musicGain && ctx && music.playing) {
+      musicGain.gain.linearRampToValueAtTime(
+        defaults.bgMusicVolume / 100 * 0.7,
+        ctx.currentTime + 0.15
+      );
+    }
+  }
+
+  function previewMusic(name, volume) {
+    if (!name || name === "none") return;
+    startMusic(name, volume);
+    const expected = name;
+    setTimeout(function () {
+      if (music.playing && music.name === expected) stopMusic(false);
+    }, 6000);
   }
 
   /* ---------- Alarm ---------- */
@@ -418,6 +603,28 @@
     resumeOnGesture();
   }
 
+  /* Background music resumes on the first gesture when it is enabled. It waits
+     briefly so an active white-noise session wins the single background bed. */
+  function resumeMusicOnGesture() {
+    if (!defaults.bgMusicEnabled || !defaults.bgMusic || defaults.bgMusic === "none") {
+      return;
+    }
+    const handler = function () {
+      document.removeEventListener("pointerdown", handler, true);
+      document.removeEventListener("keydown", handler, true);
+      ensure();
+      setTimeout(function () {
+        if (!ambient.playing) {
+          startMusic(defaults.bgMusic, defaults.bgMusicVolume);
+        }
+      }, 80);
+    };
+    document.addEventListener("pointerdown", handler, true);
+    document.addEventListener("keydown", handler, true);
+  }
+
+  resumeMusicOnGesture();
+
   /* Wire preview buttons on the timer settings panel. */
   document.addEventListener("DOMContentLoaded", function () {
     const alarmSelect = document.getElementById("alarmSound");
@@ -426,6 +633,9 @@
     const ambientVolume = document.getElementById("ambientVolume");
     const previewAlarmButton = document.getElementById("previewAlarm");
     const previewAmbientButton = document.getElementById("previewAmbient");
+    const musicSelect = document.getElementById("bgMusic");
+    const musicVolume = document.getElementById("bgMusicVolume");
+    const previewMusicButton = document.getElementById("previewMusic");
 
     if (previewAlarmButton) {
       previewAlarmButton.addEventListener("click", function () {
@@ -443,9 +653,22 @@
         );
       });
     }
+    if (previewMusicButton) {
+      previewMusicButton.addEventListener("click", function () {
+        previewMusic(
+          musicSelect ? musicSelect.value : defaults.bgMusic,
+          musicVolume ? musicVolume.value : defaults.bgMusicVolume
+        );
+      });
+    }
     if (ambientVolume) {
       ambientVolume.addEventListener("input", function () {
         setAmbientVolume(ambientVolume.value);
+      });
+    }
+    if (musicVolume) {
+      musicVolume.addEventListener("input", function () {
+        setMusicVolume(musicVolume.value);
       });
     }
   });
@@ -461,6 +684,12 @@
     setAmbientVolume: setAmbientVolume,
     ambientPlaying: function () { return ambient.playing; },
     ambientName: function () { return ambient.name; },
+    startMusic: startMusic,
+    stopMusic: stopMusic,
+    previewMusic: previewMusic,
+    setMusicVolume: setMusicVolume,
+    musicPlaying: function () { return music.playing; },
+    musicName: function () { return music.name; },
     defaults: defaults,
   };
 })();

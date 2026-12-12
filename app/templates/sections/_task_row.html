@@ -27,6 +27,89 @@
       {% endif %}
     </div>
 
+    {% if task.subtask_total %}
+      <div class="subtask-summary">
+        <button class="subtask-toggle" type="button" data-bs-toggle="collapse"
+                data-bs-target="#subtasks{{ task.id }}" aria-expanded="true"
+                aria-controls="subtasks{{ task.id }}">
+          <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          <span>{{ task.subtask_done }}/{{ task.subtask_total }} subtasks completed</span>
+        </button>
+        <div class="subtask-track" aria-hidden="true">
+          <div class="subtask-fill" style="width: {{ task.subtask_percent }}%"></div>
+        </div>
+      </div>
+
+      <div class="collapse show subtask-list" id="subtasks{{ task.id }}">
+        {% for subtask in task.subtasks %}
+          <div class="subtask-row{% if subtask.completed %} is-done{% endif %}">
+            <form method="post"
+                  action="{{ url_for('tasks.toggle_subtask', task_id=task.id, subtask_id=subtask.id) }}"
+                  class="subtask-check-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ back }}">
+              <button class="subtask-check" type="submit"
+                      aria-label="{{ 'Resume' if subtask.completed else 'Complete' }} {{ subtask.title }}">
+                {% if subtask.completed %}<i class="bi bi-check-lg" aria-hidden="true"></i>{% endif %}
+              </button>
+            </form>
+            <span class="subtask-title">{{ subtask.title }}</span>
+            <div class="subtask-actions">
+              <button class="icon-btn icon-btn-xs" type="button" data-bs-toggle="collapse"
+                      data-bs-target="#editSubtask{{ subtask.id }}"
+                      title="Edit subtask" aria-label="Edit subtask">
+                <i class="bi bi-pencil" aria-hidden="true"></i>
+              </button>
+              <form method="post"
+                    action="{{ url_for('tasks.delete_subtask', task_id=task.id, subtask_id=subtask.id) }}"
+                    data-confirm="Remove the subtask “{{ subtask.title }}”? The main task will not be changed."
+                    data-confirm-title="Delete this subtask?"
+                    data-confirm-note="Only this subtask is removed. The main task and its other subtasks stay."
+                    data-confirm-action="Delete Subtask">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ back }}">
+                <button class="icon-btn icon-btn-xs" type="submit"
+                        title="Delete subtask" aria-label="Delete subtask">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+              </form>
+            </div>
+            <div class="collapse subtask-edit" id="editSubtask{{ subtask.id }}">
+              <form method="post"
+                    action="{{ url_for('tasks.edit_subtask', task_id=task.id, subtask_id=subtask.id) }}"
+                    class="d-flex gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ back }}">
+                <input class="form-control form-control-sm" name="title"
+                       value="{{ subtask.title }}" maxlength="200" required
+                       aria-label="Subtask title">
+                <button class="btn btn-primary btn-sm" type="submit">Save</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="subtask-add">
+      <button class="subtask-add-toggle" type="button" data-bs-toggle="collapse"
+              data-bs-target="#addSubtask{{ task.id }}" aria-expanded="false"
+              aria-controls="addSubtask{{ task.id }}">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>Add subtask
+      </button>
+      <div class="collapse" id="addSubtask{{ task.id }}">
+        <form method="post" action="{{ url_for('tasks.add_subtask', task_id=task.id) }}"
+              class="d-flex gap-2 mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ back }}">
+          <input class="form-control form-control-sm" name="title"
+                 placeholder="Next small step" maxlength="200" required
+                 aria-label="New subtask title">
+          <button class="btn btn-outline-dark btn-sm" type="submit">Add</button>
+        </form>
+      </div>
+    </div>
+
     <div class="collapse task-edit" id="editTask{{ task.id }}">
       <form method="post" action="{{ url_for('tasks.edit', task_id=task.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -239,6 +239,45 @@
     </div>
   </div>
 </div>
+
+<div class="row g-4">
+  <div class="col-12">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Daily goal completion</h2>
+          <a class="panel-link" href="{{ url_for('goals.index') }}">Manage goals</a>
+        </div>
+        {% if data.goal_days %}
+          <p class="panel-hint mb-3">
+            {{ data.goal_completed }} of {{ data.goal_total }} daily goals met this week.
+          </p>
+          <div class="goal-history">
+            {% for day in data.goal_history %}
+              <div class="goal-history-row">
+                <span class="goal-history-day">
+                  {{ day.day.strftime('%a') }}
+                  <span class="goal-history-date">{{ day.day.strftime('%d') }}</span>
+                </span>
+                <span class="goal-history-track" aria-hidden="true">
+                  <span class="goal-fill" style="width: {{ day.percent }}%"></span>
+                </span>
+                <span class="goal-history-value">
+                  {% if day.total %}{{ day.completed }}/{{ day.total }}{% else %}—{% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty-inline mb-0">
+            No daily goals set for this week yet. Add them in
+            <a href="{{ url_for('goals.index') }}">Study Goals</a> to see them here.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}

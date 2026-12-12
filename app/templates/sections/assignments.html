@@ -1,0 +1,304 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Assignments &amp; Exams &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Assignments &amp; Exams</h1>
+    <p class="page-subtitle">Track every graded requirement, deadline and exam in one place.</p>
+  </div>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
+          data-bs-target="#addAssessment" aria-expanded="false" aria-controls="addAssessment">
+    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New requirement
+  </button>
+</div>
+
+<div class="collapse mb-4" id="addAssessment">
+  <div class="card">
+    <div class="card-body p-4">
+      <h2 class="panel-title mb-3">New assignment or exam</h2>
+      <form method="post" action="{{ url_for('assignments.create') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="a-title">Title</label>
+            <input class="form-control" id="a-title" name="title" maxlength="200" required
+                   placeholder="Midterm exam, Problem set 5…">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="a-category">Category</label>
+            <select class="form-select" id="a-category" name="category">
+              {% for item in categories %}
+                <option value="{{ item.id }}">{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="a-course">Course</label>
+            <select class="form-select" id="a-course" name="course_id">
+              <option value="">No course</option>
+              {% for course in courses %}
+                <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="a-due">Due date</label>
+            <input class="form-control" id="a-due" type="datetime-local" name="due_at">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="a-priority">Priority</label>
+            <select class="form-select" id="a-priority" name="priority">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="a-status">Status</label>
+            <select class="form-select" id="a-status" name="status">
+              {% for item in statuses %}
+                <option value="{{ item.id }}">{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="a-reminder">Reminder</label>
+            <select class="form-select" id="a-reminder" name="reminder_minutes">
+              <option value="0">None</option>
+              <option value="60">1 hour before</option>
+              <option value="1440">1 day before</option>
+              <option value="10080">1 week before</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="a-link">Link</label>
+            <input class="form-control" id="a-link" name="link_url" maxlength="1000"
+                   placeholder="https://…">
+          </div>
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="a-description">Description</label>
+            <input class="form-control" id="a-description" name="description"
+                   maxlength="8000" placeholder="Optional notes or requirements">
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="a-task" name="create_task">
+              <label class="form-check-label" for="a-task">
+                Also add a linked task (no duplicate calendar entry)
+              </label>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary mt-4" type="submit">Add requirement</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card panel mb-4">
+  <div class="card-body p-4">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+      <div class="scope-tabs" role="tablist" aria-label="Filter requirements">
+        {% for key, label in [('upcoming', 'Upcoming'), ('overdue', 'Overdue'), ('completed', 'Completed'), ('all', 'All')] %}
+          <a class="scope-tab{% if scope == key %} is-active{% endif %}"
+             href="{{ url_for('assignments.index', scope=key, sort=sort, q=search or None, category=category or None) }}">
+            {{ label }} <span class="scope-count">{{ counts[key] }}</span>
+          </a>
+        {% endfor %}
+      </div>
+
+      <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <input class="form-control form-control-sm" type="search" name="q"
+               value="{{ search }}" placeholder="Search requirements" aria-label="Search requirements">
+        <select class="form-select form-select-sm" name="category" aria-label="Category filter">
+          <option value="">All categories</option>
+          {% for item in categories %}
+            <option value="{{ item.id }}" {% if category == item.id %}selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+        <select class="form-select form-select-sm" name="sort" aria-label="Sort requirements">
+          <option value="deadline" {% if sort == 'deadline' %}selected{% endif %}>Due date</option>
+          <option value="course" {% if sort == 'course' %}selected{% endif %}>Course</option>
+          <option value="category" {% if sort == 'category' %}selected{% endif %}>Category</option>
+          <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Priority</option>
+        </select>
+        <button class="btn btn-outline-dark btn-sm" type="submit">Apply</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if rows %}
+  <div class="assessment-list">
+    {% for item in rows %}
+      <article class="card assessment-card assessment-{{ item.category }}{% if item.state == 'overdue' %} is-overdue{% endif %}{% if item.status == 'completed' %} is-complete{% endif %}">
+        <div class="card-body p-3 p-lg-4">
+          <div class="assessment-head">
+            <div class="assessment-main">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="category-chip category-{{ item.category }}">{{ item.category_name }}</span>
+                {% if item.course %}{{ ui.course_chip(item.course) }}{% endif %}
+                <span class="priority priority-{{ item.priority }}">
+                  <span class="priority-dot" aria-hidden="true"></span>
+                  {{ priorities.get(item.priority, 'Medium') }}
+                </span>
+                {% if item.state == 'overdue' %}<span class="badge text-bg-danger">Overdue</span>{% endif %}
+                {% if item.state == 'soon' %}<span class="badge text-bg-warning">Due soon</span>{% endif %}
+              </div>
+              <h2 class="assessment-title">{{ item.title }}</h2>
+              {% if item.description %}<p class="assessment-desc">{{ item.description }}</p>{% endif %}
+              <p class="assessment-meta">
+                {% if item.due_at %}
+                  <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                  {{ item.due_at.strftime('%a %b %d, %Y · %H:%M') }}
+                  <span class="countdown{% if item.state == 'overdue' %} is-overdue{% endif %}">{{ item.countdown }}</span>
+                {% else %}
+                  <i class="bi bi-calendar" aria-hidden="true"></i>No due date
+                {% endif %}
+                {% if item.reminder_minutes %}
+                  &middot; <span class="panel-hint">Reminder
+                    {% if item.reminder_minutes == 60 %}1 hour
+                    {% elif item.reminder_minutes == 1440 %}1 day
+                    {% elif item.reminder_minutes == 10080 %}1 week
+                    {% else %}{{ item.reminder_minutes }} min{% endif %} before
+                  </span>
+                {% endif %}
+                {% if item.link_url %}
+                  &middot; <a href="{{ item.link_url }}" target="_blank" rel="noopener noreferrer">Open link</a>
+                {% endif %}
+                {% if item.task_id %}
+                  &middot; <span class="panel-hint">Linked task</span>
+                {% endif %}
+              </p>
+            </div>
+
+            <div class="assessment-side">
+              <form method="post" action="{{ url_for('assignments.status', assessment_id=item.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <select class="form-select form-select-sm" name="status" onchange="this.form.submit()"
+                        aria-label="Status for {{ item.title }}">
+                  {% for status in statuses %}
+                    <option value="{{ status.id }}" {% if item.status == status.id %}selected{% endif %}>
+                      {{ status.name }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </form>
+              <button class="btn btn-outline-dark btn-sm w-100" type="button"
+                      data-bs-toggle="collapse" data-bs-target="#editAssessment{{ item.id }}"
+                      aria-expanded="false" aria-controls="editAssessment{{ item.id }}">
+                <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+              </button>
+              <form method="post" action="{{ url_for('assignments.delete', assessment_id=item.id) }}"
+                    data-confirm="Move “{{ item.title }}” to Recently Deleted?"
+                    data-confirm-title="Delete this requirement?"
+                    data-confirm-note="You can restore it from Recently Deleted."
+                    data-confirm-action="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="btn btn-outline-dark btn-sm w-100" type="submit">
+                  <i class="bi bi-trash3 me-1" aria-hidden="true"></i>Delete
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="collapse mt-3" id="editAssessment{{ item.id }}">
+            <form method="post" action="{{ url_for('assignments.edit', assessment_id=item.id) }}"
+                  class="edit-grid">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <div class="row g-2">
+                <div class="col-12 col-lg-6">
+                  <label class="form-label" for="t{{ item.id }}">Title</label>
+                  <input class="form-control form-control-sm" id="t{{ item.id }}" name="title"
+                         value="{{ item.title }}" maxlength="200" required>
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label class="form-label" for="c{{ item.id }}">Category</label>
+                  <select class="form-select form-select-sm" id="c{{ item.id }}" name="category">
+                    {% for cat in categories %}
+                      <option value="{{ cat.id }}" {% if item.category == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label class="form-label" for="co{{ item.id }}">Course</label>
+                  <select class="form-select form-select-sm" id="co{{ item.id }}" name="course_id">
+                    <option value="">No course</option>
+                    {% for course in courses %}
+                      <option value="{{ course.id }}" {% if item.course_id == course.id %}selected{% endif %}>{{ course.code }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label class="form-label" for="d{{ item.id }}">Due date</label>
+                  <input class="form-control form-control-sm" id="d{{ item.id }}" type="datetime-local"
+                         name="due_at" value="{{ item.due_at.strftime('%Y-%m-%dT%H:%M') if item.due_at else '' }}">
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label class="form-label" for="p{{ item.id }}">Priority</label>
+                  <select class="form-select form-select-sm" id="p{{ item.id }}" name="priority">
+                    {% for key, label in priorities.items() %}
+                      <option value="{{ key }}" {% if item.priority == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label class="form-label" for="s{{ item.id }}">Status</label>
+                  <select class="form-select form-select-sm" id="s{{ item.id }}" name="status">
+                    {% for status in statuses %}
+                      <option value="{{ status.id }}" {% if item.status == status.id %}selected{% endif %}>{{ status.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                  <label class="form-label" for="r{{ item.id }}">Reminder</label>
+                  <select class="form-select form-select-sm" id="r{{ item.id }}" name="reminder_minutes">
+                    {% for mins, label in [(0, 'None'), (60, '1 hour before'), (1440, '1 day before'), (10080, '1 week before')] %}
+                      <option value="{{ mins }}" {% if item.reminder_minutes == mins %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-12 col-lg-6">
+                  <label class="form-label" for="l{{ item.id }}">Link</label>
+                  <input class="form-control form-control-sm" id="l{{ item.id }}" name="link_url"
+                         value="{{ item.link_url or '' }}" maxlength="1000">
+                </div>
+                <div class="col-12 col-lg-6">
+                  <label class="form-label" for="de{{ item.id }}">Description</label>
+                  <input class="form-control form-control-sm" id="de{{ item.id }}" name="description"
+                         value="{{ item.description or '' }}" maxlength="8000">
+                </div>
+              </div>
+              {% if not item.task_id %}
+                <div class="form-check mt-2">
+                  <input class="form-check-input" type="checkbox" id="ct{{ item.id }}" name="create_task">
+                  <label class="form-check-label" for="ct{{ item.id }}">Create a linked task as well</label>
+                </div>
+              {% endif %}
+              <button class="btn btn-primary btn-sm mt-3" type="submit">Save changes</button>
+            </form>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body p-5">
+      {{ ui.empty_state(
+        "bi-clipboard2-pulse",
+        "Nothing here yet",
+        "Add an assignment or exam to start tracking deadlines, priorities and status."
+      ) }}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

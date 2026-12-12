@@ -12,9 +12,18 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
+from ..academics import assessment_state, format_countdown, grade_summary
 from ..appearance import COURSE_COLOR_IDS
 from ..extensions import db
-from ..models import Course, CourseResource, StudySession, Task
+from ..models import (
+    Assessment,
+    Course,
+    CourseResource,
+    Note,
+    PracticeExam,
+    StudySession,
+    Task,
+)
 from ..services import format_minutes, sort_tasks
 from ..uploads import save_upload, upload_folder
 
@@ -67,6 +76,14 @@ def index():
             "sessions": StudySession.query.filter_by(course_id=course.id).count(),
             "minutes": int(minutes or 0),
             "minutes_label": format_minutes(int(minutes or 0)),
+            "notes": Note.query.filter_by(
+                course_id=course.id, deleted_at=None
+            ).count(),
+            "assessments": Assessment.query.filter(
+                Assessment.course_id == course.id,
+                Assessment.deleted_at.is_(None),
+                Assessment.status != "completed",
+            ).count(),
         }
 
     return render_template("sections/courses.html", courses=courses, stats=stats)
@@ -121,6 +138,27 @@ def detail(course_id):
         if entry.deleted_at is None
     ]
 
+    notes = (
+        Note.query.filter_by(course_id=course.id, deleted_at=None)
+        .order_by(Note.pinned.desc(), Note.updated_at.desc())
+        .limit(6)
+        .all()
+    )
+    assessments = (
+        Assessment.query.filter_by(
+            user_id=current_user.id, course_id=course.id, deleted_at=None
+        )
+        .order_by(Assessment.due_at.is_(None), Assessment.due_at)
+        .all()
+    )
+    for assessment in assessments:
+        assessment.state = assessment_state(assessment)
+        assessment.countdown = format_countdown(assessment.due_at)
+    practice_exams = [
+        exam for exam in course.practice_exams if exam.deleted_at is None
+    ]
+    grade = grade_summary(course.grade_settings) if course.grade_settings else None
+
     return render_template(
         "sections/course_detail.html",
         course=course,
@@ -132,6 +170,10 @@ def detail(course_id):
         total_minutes=int(total_minutes),
         total_label=format_minutes(int(total_minutes)),
         today=datetime.now(),
+        notes=notes,
+        assessments=assessments,
+        practice_exams=practice_exams,
+        grade=grade,
     )
 
 

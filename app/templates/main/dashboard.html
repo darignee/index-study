@@ -8,12 +8,20 @@
 
 <div class="page-head">
   <div class="page-head-text">
-    <h1 class="page-title">Welcome back, {{ current_user.full_name.split()[0] }}</h1>
+    <h1 class="page-title">Welcome back, {{ current_user.greeting_name }}</h1>
     <p class="page-subtitle">{{ today }}</p>
   </div>
-  <a class="btn btn-primary btn-sm" href="{{ url_for('timer.index') }}">
-    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start studying
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('notes.index') }}">
+      <i class="bi bi-journal-text me-1" aria-hidden="true"></i>Notes
+    </a>
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('assignments.index') }}">
+      <i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>Deadlines
+    </a>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('focus.index') }}">
+      <i class="bi bi-bullseye me-1" aria-hidden="true"></i>Focus Mode
+    </a>
+  </div>
 </div>
 
 <div class="row g-3 mb-4">
@@ -132,6 +140,88 @@
             <p class="empty-mini-title">Nothing pending</p>
             <p class="empty-mini-text">
               Add assignments and deadlines in <a href="{{ url_for('tasks.index') }}">Tasks</a>.
+            </p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-12 col-lg-7">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Upcoming deadlines</h2>
+          <a class="panel-link" href="{{ url_for('assignments.index') }}">Assignments &amp; exams</a>
+        </div>
+
+        {% if upcoming_assessments %}
+          <ul class="plain-list">
+            {% for item in upcoming_assessments %}
+              <li class="plain-row">
+                <span class="event-dot {{ 'event-exam' if item.category == 'exam' else 'event-assignment' }}" aria-hidden="true"></span>
+                <div class="plain-body">
+                  <p class="plain-title">{{ item.title }}</p>
+                  <p class="plain-meta">
+                    {{ item.category_name }}
+                    {% if item.course %} &middot; {{ item.course.code }}{% endif %}
+                    {% if item.due_at %} &middot; {{ item.due_at.strftime('%b %d, %H:%M') }}{% endif %}
+                  </p>
+                </div>
+                <span class="plain-side{% if item.state == 'overdue' %} is-overdue{% endif %}">
+                  {{ item.countdown }}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-mini">
+            <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+            <p class="empty-mini-title">No upcoming deadlines</p>
+            <p class="empty-mini-text">
+              Track assignments and exams in
+              <a href="{{ url_for('assignments.index') }}">Assignments &amp; Exams</a>.
+            </p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Today's study goals</h2>
+          <a class="panel-link" href="{{ url_for('goals.index') }}">Manage</a>
+        </div>
+
+        {% if goals.rows %}
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="panel-hint">{{ goals.completed }} of {{ goals.total }} goals met</span>
+            <span class="fw-semibold small">{{ goals.percent }}%</span>
+          </div>
+          <div class="goal-track mb-3" aria-hidden="true">
+            <div class="goal-fill" style="width: {{ goals.percent }}%"></div>
+          </div>
+          <ul class="goal-mini-list">
+            {% for row in goals.rows %}
+              <li class="goal-mini-row{% if row.complete %} is-complete{% endif %}">
+                <i class="bi {{ row.icon }}" aria-hidden="true"></i>
+                <span class="goal-mini-name">{{ row.name }}</span>
+                <span class="goal-mini-value">{{ row.value_label }}/{{ row.target_label }} {{ row.unit }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-mini">
+            <i class="bi bi-flag" aria-hidden="true"></i>
+            <p class="empty-mini-title">No goals for today</p>
+            <p class="empty-mini-text">
+              Set a study-time, task or flashcard target in
+              <a href="{{ url_for('goals.index') }}">Study Goals</a>.
             </p>
           </div>
         {% endif %}

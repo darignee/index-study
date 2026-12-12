@@ -1,7 +1,7 @@
-from flask import Blueprint, flash, jsonify, redirect, request, url_for
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from ..appearance import ALARM_IDS, AMBIENT_IDS, CHART_IDS, THEME_IDS
+from ..appearance import ALARM_IDS, AMBIENT_IDS, CHART_IDS, MUSIC_IDS, THEME_IDS
 from ..extensions import db
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
@@ -30,6 +30,25 @@ def theme():
     return _back()
 
 
+@settings_bp.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    if request.method == "POST":
+        nickname = request.form.get("nickname", "").strip()
+        if len(nickname) > 60:
+            flash("A nickname can be at most 60 characters.", "danger")
+        else:
+            current_user.nickname = nickname or None
+            db.session.commit()
+            flash(
+                "Nickname saved. Your login name and email were not changed.",
+                "success",
+            )
+        return redirect(url_for("settings.profile"))
+
+    return render_template("sections/profile.html")
+
+
 @settings_bp.route("/audio", methods=["POST"])
 @login_required
 def audio():
@@ -50,6 +69,29 @@ def audio():
     current_user.alarm_muted = request.form.get("alarm_muted") == "on"
     db.session.commit()
     flash("Audio preferences saved.", "success")
+    return _back("timer.index")
+
+
+@settings_bp.route("/music", methods=["POST"])
+@login_required
+def music():
+    music_id = request.form.get("bg_music", "none")
+    if music_id in MUSIC_IDS:
+        current_user.bg_music = music_id
+    else:
+        flash("That background music option is not available.", "danger")
+        return _back("timer.index")
+
+    try:
+        current_user.bg_music_volume = max(
+            0, min(100, int(request.form.get("bg_music_volume", 40)))
+        )
+    except (TypeError, ValueError):
+        pass
+
+    current_user.bg_music_enabled = request.form.get("bg_music_enabled") == "on"
+    db.session.commit()
+    flash("Background music preferences saved.", "success")
     return _back("timer.index")
 
 

@@ -9,10 +9,15 @@
     <h1 class="page-title">Timer</h1>
     <p class="page-subtitle">Pomodoro study sessions, daily hours and streaks.</p>
   </div>
-  <div class="streak-chip">
-    <i class="bi bi-fire fire-icon{% if overview.goal_reached %} is-lit{% endif %}"
-       id="fireIcon" aria-hidden="true"></i>
-    <span><strong id="currentStreak">{{ overview.current_streak }}</strong> <span id="streakChipWord">day{{ '' if overview.current_streak == 1 else 's' }}</span> streak</span>
+  <div class="d-flex align-items-center gap-2">
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('focus.index') }}">
+      <i class="bi bi-bullseye me-1" aria-hidden="true"></i>Focus Mode
+    </a>
+    <div class="streak-chip">
+      <i class="bi bi-fire fire-icon{% if overview.goal_reached %} is-lit{% endif %}"
+         id="fireIcon" aria-hidden="true"></i>
+      <span><strong id="currentStreak">{{ overview.current_streak }}</strong> <span id="streakChipWord">day{{ '' if overview.current_streak == 1 else 's' }}</span> streak</span>
+    </div>
   </div>
 </div>
 
@@ -182,6 +187,58 @@
           </div>
 
           <button class="btn btn-primary w-100" type="submit">Save preferences</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card panel mb-4" id="music">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Background music</h2>
+          <span class="panel-hint">Saved to your account</span>
+        </div>
+
+        <form method="post" action="{{ url_for('settings.music') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('timer.index') }}">
+
+          <div class="mb-3">
+            <label class="form-label" for="bgMusic">Music</label>
+            <div class="input-group">
+              <select class="form-select" id="bgMusic" name="bg_music">
+                {% for music in MUSIC %}
+                  <option value="{{ music.id }}" {% if current_user.bg_music == music.id %}selected{% endif %}>
+                    {{ music.name }} — {{ music.note }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-outline-dark" type="button" id="previewMusic">Preview</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between">
+              <label class="form-label" for="bgMusicVolume">Music volume</label>
+              <span class="range-value" id="bgMusicVolumeOut">{{ current_user.bg_music_volume }}%</span>
+            </div>
+            <input class="form-range" type="range" id="bgMusicVolume" name="bg_music_volume"
+                   min="0" max="100" step="5" value="{{ current_user.bg_music_volume }}">
+          </div>
+
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="bgMusicEnabled"
+                   name="bg_music_enabled" {% if current_user.bg_music_enabled %}checked{% endif %}>
+            <label class="form-check-label" for="bgMusicEnabled">
+              Play background music across Index
+            </label>
+          </div>
+
+          <p class="form-text">
+            White noise and background music never play at the same time. The alarm
+            always takes priority when a timer finishes.
+          </p>
+
+          <button class="btn btn-primary w-100" type="submit">Save music preferences</button>
         </form>
       </div>
     </div>

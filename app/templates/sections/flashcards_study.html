@@ -187,6 +187,7 @@
   <script>
     window.FLASHCARDS = {{ cards|map(attribute='front')|list|tojson }};
     window.FLASHCARD_BACKS = {{ cards|map(attribute='back')|list|tojson }};
+    window.FLASHCARD_IDS = {{ cards|map(attribute='id')|list|tojson }};
   </script>
 {% endif %}
 {% endblock %}

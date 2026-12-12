@@ -82,7 +82,7 @@ def login():
             error = "Incorrect email or password."
         else:
             login_user(user, remember=remember)
-            flash(f"Welcome back, {user.full_name.split()[0]}!", "success")
+            flash(f"Welcome back, {user.greeting_name}!", "success")
 
             # Only follow relative paths so ?next= cannot redirect off-site.
             next_url = request.args.get("next", "")

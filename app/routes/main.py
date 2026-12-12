@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import Blueprint, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
+from ..academics import assessment_rows, goal_summary
 from ..models import Course, Task
 from ..services import (
     pending_task_count,
@@ -39,6 +40,13 @@ def dashboard():
         ).all()
     )
 
+    upcoming_assessments = [
+        row
+        for row in assessment_rows(current_user.id)
+        if row.status != "completed"
+    ][:5]
+    goals = goal_summary(current_user.id, now.date())
+
     return render_template(
         "main/dashboard.html",
         today=f"{now:%A, %B} {now.day}",
@@ -46,6 +54,8 @@ def dashboard():
         upcoming=upcoming_classes(current_user.id, limit=3),
         pending=pending[:5],
         pending_count=pending_task_count(current_user.id),
+        upcoming_assessments=upcoming_assessments,
+        goals=goals,
         courses=Course.query.filter_by(
             user_id=current_user.id, deleted_at=None
         )

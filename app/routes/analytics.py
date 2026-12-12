@@ -45,6 +45,15 @@ def _week_payload(week_start: date) -> dict:
         if current_user.analytics_chart in CHART_IDS
         else "bar"
     )
+
+    from ..academics import goal_summary
+
+    data["goal_history"] = [
+        goal_summary(current_user.id, day["date"]) for day in data["days"]
+    ]
+    data["goal_days"] = [row for row in data["goal_history"] if row.total]
+    data["goal_completed"] = sum(row.completed for row in data["goal_days"])
+    data["goal_total"] = sum(row.total for row in data["goal_days"])
     return data, overview
 
 

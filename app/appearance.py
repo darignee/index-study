@@ -31,6 +31,17 @@ AMBIENTS = [
 ]
 AMBIENT_IDS = {ambient["id"] for ambient in AMBIENTS}
 
+# Background music is separate from timer white noise and the alarm.
+MUSIC = [
+    {"id": "none", "name": "None", "note": "Background music off"},
+    {"id": "calm", "name": "Calm instrumental", "note": "Soft slow pads"},
+    {"id": "lofi", "name": "Lo-fi study", "note": "Warm mellow loop"},
+    {"id": "piano", "name": "Piano", "note": "Gentle repeating notes"},
+    {"id": "ambient", "name": "Ambient", "note": "Drifting atmospheric tones"},
+    {"id": "nature", "name": "Nature inspired", "note": "Breeze and birdsong"},
+]
+MUSIC_IDS = {music["id"] for music in MUSIC}
+
 # Course accent colors used to distinguish timetable entries and course headers.
 COURSE_COLORS = [
     {"id": "#18181b", "name": "Ink"},

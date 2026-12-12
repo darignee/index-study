@@ -4,15 +4,19 @@
 {% block body_class %}app-body{% endblock %}
 
 {% block content %}
-{% set nav_items = [
-  {'label': 'Dashboard', 'endpoint': 'main.dashboard', 'match': 'main.'},
-  {'label': 'Courses',   'endpoint': 'courses.index',  'match': 'courses.'},
-  {'label': 'Schedule',  'endpoint': 'schedule.index', 'match': 'schedule.'},
-  {'label': 'Tasks',     'endpoint': 'tasks.index',    'match': 'tasks.'},
-  {'label': 'Timer',     'endpoint': 'timer.index',    'match': 'timer.'},
-  {'label': 'Quizzes',   'endpoint': 'quizzes.index',  'match': 'quizzes.'},
-  {'label': 'Analytics', 'endpoint': 'analytics.index','match': 'analytics.'}
-] %}
+{% set study_active = request.endpoint and (
+  request.endpoint.startswith('assignments.') or
+  request.endpoint.startswith('notes.') or
+  request.endpoint.startswith('timer.') or
+  request.endpoint.startswith('quizzes.') or
+  request.endpoint.startswith('practice.') or
+  request.endpoint.startswith('focus.')
+) %}
+{% set progress_active = request.endpoint and (
+  request.endpoint.startswith('goals.') or
+  request.endpoint.startswith('analytics.') or
+  request.endpoint.startswith('grades.')
+) %}
 
 <header class="app-nav">
   <nav class="navbar navbar-expand-md">
@@ -27,6 +31,13 @@
 
       <div class="collapse navbar-collapse" id="appNav">
         <ul class="navbar-nav app-tabs">
+          {% set nav_items = [
+            {'label': 'Dashboard', 'endpoint': 'main.dashboard', 'match': 'main.'},
+            {'label': 'Courses',   'endpoint': 'courses.index',  'match': 'courses.'},
+            {'label': 'Calendar',  'endpoint': 'calendar.index', 'match': 'calendar.'},
+            {'label': 'Schedule',  'endpoint': 'schedule.index', 'match': 'schedule.'},
+            {'label': 'Tasks',     'endpoint': 'tasks.index',    'match': 'tasks.'}
+          ] %}
           {% for item in nav_items %}
             {% set active = request.endpoint and request.endpoint.startswith(item.match) %}
             <li class="nav-item">
@@ -35,6 +46,47 @@
                  {% if active %}aria-current="page"{% endif %}>{{ item.label }}</a>
             </li>
           {% endfor %}
+
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle{% if study_active %} active{% endif %}"
+               href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+               {% if study_active %}aria-current="page"{% endif %}>
+              Study Tools
+            </a>
+            <ul class="dropdown-menu nav-dropdown">
+              <li><a class="dropdown-item" href="{{ url_for('assignments.index') }}">
+                <i class="bi bi-clipboard2-pulse me-2" aria-hidden="true"></i>Assignments &amp; Exams
+              </a></li>
+              <li><a class="dropdown-item" href="{{ url_for('notes.index') }}">
+                <i class="bi bi-journal-text me-2" aria-hidden="true"></i>Notes
+              </a></li>
+              <li><a class="dropdown-item" href="{{ url_for('timer.index') }}"><i class="bi bi-stopwatch me-2" aria-hidden="true"></i>Timer</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('quizzes.index') }}"><i class="bi bi-ui-checks me-2" aria-hidden="true"></i>Quizzes</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('practice.index') }}">
+                <i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Exam Practice
+              </a></li>
+              <li><a class="dropdown-item" href="{{ url_for('focus.index') }}">
+                <i class="bi bi-bullseye me-2" aria-hidden="true"></i>Focus Mode
+              </a></li>
+            </ul>
+          </li>
+
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle{% if progress_active %} active{% endif %}"
+               href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+               {% if progress_active %}aria-current="page"{% endif %}>
+              Progress
+            </a>
+            <ul class="dropdown-menu nav-dropdown">
+              <li><a class="dropdown-item" href="{{ url_for('goals.index') }}">
+                <i class="bi bi-flag me-2" aria-hidden="true"></i>Study Goals
+              </a></li>
+              <li><a class="dropdown-item" href="{{ url_for('analytics.index') }}"><i class="bi bi-graph-up me-2" aria-hidden="true"></i>Analytics</a></li>
+              <li><a class="dropdown-item" href="{{ url_for('grades.index') }}">
+                <i class="bi bi-calculator me-2" aria-hidden="true"></i>Grade Calculator
+              </a></li>
+            </ul>
+          </li>
         </ul>
 
         <div class="app-nav-right">
@@ -42,14 +94,20 @@
             <button class="profile-btn" type="button" data-bs-toggle="dropdown"
                     aria-expanded="false" aria-label="Profile and theme settings">
               <span class="avatar avatar-sm">{{ current_user.initials }}</span>
-              <span class="profile-name d-none d-lg-inline">{{ current_user.full_name.split()[0] }}</span>
+              <span class="profile-name d-none d-lg-inline">{{ current_user.greeting_name }}</span>
               <i class="bi bi-chevron-down" aria-hidden="true"></i>
             </button>
 
             <ul class="dropdown-menu dropdown-menu-end profile-menu">
               <li class="dropdown-header">
-                <span class="d-block profile-menu-name">{{ current_user.full_name }}</span>
+                <span class="d-block profile-menu-name">{{ current_user.display_name }}</span>
                 <span class="profile-menu-email">{{ current_user.email }}</span>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <a class="dropdown-item" href="{{ url_for('settings.profile') }}">
+                  <i class="bi bi-person-gear me-2" aria-hidden="true"></i>Profile settings
+                </a>
               </li>
               <li><hr class="dropdown-divider"></li>
               <li><h6 class="dropdown-header">Color theme</h6></li>
@@ -73,7 +131,17 @@
               <li><hr class="dropdown-divider"></li>
               <li>
                 <a class="dropdown-item" href="{{ url_for('timer.index') }}#audio">
-                  <i class="bi bi-volume-up me-2" aria-hidden="true"></i>Timer audio
+                  <i class="bi bi-volume-up me-2" aria-hidden="true"></i>Alarm &amp; sound
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item" href="{{ url_for('timer.index') }}#music">
+                  <i class="bi bi-music-note-beamed me-2" aria-hidden="true"></i>Background music
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item" href="{{ url_for('goals.index') }}">
+                  <i class="bi bi-flag me-2" aria-hidden="true"></i>Daily study goals
                 </a>
               </li>
               <li>

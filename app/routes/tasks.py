@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from ..extensions import db
-from ..models import Course, Task
+from ..models import Course, Subtask, Task
 from ..services import sort_tasks, trash_items
 from ..trash import purge_all as purge_all_trash
 
@@ -18,6 +18,14 @@ def owned_task(task_id: int) -> Task:
     if task is None or task.user_id != current_user.id:
         abort(404)
     return task
+
+
+def owned_subtask(task_id: int, subtask_id: int) -> Subtask:
+    task = owned_task(task_id)
+    subtask = db.session.get(Subtask, subtask_id)
+    if subtask is None or subtask.task_id != task.id:
+        abort(404)
+    return subtask
 
 
 def parse_deadline(value: str):
@@ -162,6 +170,88 @@ def delete(task_id):
         db.session.commit()
         flash("Task moved to Recently Deleted.", "info")
     return redirect(request.form.get("next") or url_for("tasks.index"))
+
+
+# ---------- Subtasks ----------
+# Completing a subtask never changes the main task's completion status.
+
+
+def _subtask_back(fallback):
+    target = request.form.get("next")
+    if target and target.startswith("/") and not target.startswith("//"):
+        return target
+    return fallback
+
+
+@tasks_bp.route("/<int:task_id>/subtasks", methods=["POST"])
+@login_required
+def add_subtask(task_id):
+    task = owned_task(task_id)
+    if task.deleted_at is not None:
+        abort(404)
+
+    title = request.form.get("title", "").strip()
+    if not title:
+        flash("A subtask needs a title.", "danger")
+    elif len(title) > 200:
+        flash("That subtask title is too long (200 characters max).", "danger")
+    else:
+        position = (
+            db.session.query(db.func.coalesce(db.func.max(Subtask.position), -1))
+            .filter(Subtask.task_id == task.id)
+            .scalar()
+            + 1
+        )
+        db.session.add(
+            Subtask(task_id=task.id, title=title, position=position)
+        )
+        db.session.commit()
+
+    return redirect(_subtask_back(url_for("tasks.index")))
+
+
+@tasks_bp.route("/<int:task_id>/subtasks/<int:subtask_id>/toggle", methods=["POST"])
+@login_required
+def toggle_subtask(task_id, subtask_id):
+    subtask = owned_subtask(task_id, subtask_id)
+    if subtask.task.deleted_at is not None:
+        abort(404)
+
+    subtask.completed = not subtask.completed
+    subtask.completed_at = datetime.utcnow() if subtask.completed else None
+    db.session.commit()
+    return redirect(_subtask_back(url_for("tasks.index")))
+
+
+@tasks_bp.route("/<int:task_id>/subtasks/<int:subtask_id>/edit", methods=["POST"])
+@login_required
+def edit_subtask(task_id, subtask_id):
+    subtask = owned_subtask(task_id, subtask_id)
+    if subtask.task.deleted_at is not None:
+        abort(404)
+
+    title = request.form.get("title", "").strip()
+    if not title:
+        flash("A subtask needs a title.", "danger")
+    elif len(title) > 200:
+        flash("That subtask title is too long (200 characters max).", "danger")
+    else:
+        subtask.title = title
+        db.session.commit()
+    return redirect(_subtask_back(url_for("tasks.index")))
+
+
+@tasks_bp.route("/<int:task_id>/subtasks/<int:subtask_id>/delete", methods=["POST"])
+@login_required
+def delete_subtask(task_id, subtask_id):
+    subtask = owned_subtask(task_id, subtask_id)
+    if subtask.task.deleted_at is not None:
+        abort(404)
+
+    db.session.delete(subtask)
+    db.session.commit()
+    flash("Subtask removed. The main task was not changed.", "info")
+    return redirect(_subtask_back(url_for("tasks.index")))
 
 
 @tasks_bp.route("/deleted")

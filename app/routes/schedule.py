@@ -91,6 +91,46 @@ def apply_form(entry: ClassSchedule, form) -> str | None:
     return None
 
 
+def _selected_days(form) -> list[int]:
+    """Weekdays chosen by the create form (multi-select or legacy single)."""
+    raw = [value for value in form.getlist("days") if str(value).strip()]
+    if not raw:
+        single = form.get("day_of_week")
+        if single not in (None, ""):
+            raw = [single]
+    days = []
+    for value in raw:
+        try:
+            day = int(value)
+        except (TypeError, ValueError):
+            continue
+        if day in range(7) and day not in days:
+            days.append(day)
+    return sorted(days)
+
+
+def _payload(form):
+    course_id = form.get("course_id", type=int)
+    course = db.session.get(Course, course_id) if course_id else None
+    if course is None or course.user_id != current_user.id or course.deleted_at is not None:
+        return None, "Choose one of your active courses."
+
+    start = parse_time(form.get("start_time", ""))
+    end = parse_time(form.get("end_time", ""))
+    if start is None or end is None:
+        return None, "Enter a valid start and end time."
+    if start >= end:
+        return None, "The end time must be after the start time."
+
+    return {
+        "course": course,
+        "start": start,
+        "end": end,
+        "instructor": form.get("instructor", "").strip()[:120] or None,
+        "room": form.get("room", "").strip()[:120] or None,
+    }, None
+
+
 @schedule_bp.route("/")
 @login_required
 def index():
@@ -154,15 +194,69 @@ def index():
 @schedule_bp.route("/new", methods=["POST"])
 @login_required
 def create():
-    entry = ClassSchedule(user_id=current_user.id)
-    error = apply_form(entry, request.form)
+    days = _selected_days(request.form)
+    if not days:
+        flash("Choose at least one weekday for this class.", "danger")
+        return redirect(url_for("schedule.index"))
+
+    data, error = _payload(request.form)
     if error:
         flash(error, "danger")
         return redirect(url_for("schedule.index"))
 
-    db.session.add(entry)
+    probe = ClassSchedule(user_id=current_user.id)
+    accepted = []
+    for day in days:
+        conflict = overlapping_entry(probe, day, data["start"], data["end"])
+        if conflict is not None:
+            flash(conflict_message(probe, day, data["start"], data["end"]), "danger")
+            return redirect(url_for("schedule.index"))
+
+        for other_day, other_start, other_end, label in accepted:
+            if (
+                other_day == day
+                and data["start"] < other_end
+                and data["end"] > other_start
+            ):
+                flash(
+                    f"This overlaps with {label} on {DAY_NAMES[day]} from "
+                    f"{other_start.strftime('%H:%M')} to {other_end.strftime('%H:%M')}. "
+                    "Choose a different time.",
+                    "danger",
+                )
+                return redirect(url_for("schedule.index"))
+
+        accepted.append(
+            (
+                day,
+                data["start"],
+                data["end"],
+                f"{data['course'].code} · {data['course'].name}",
+            )
+        )
+
+    for day in days:
+        db.session.add(
+            ClassSchedule(
+                user_id=current_user.id,
+                course_id=data["course"].id,
+                day_of_week=day,
+                start_time=data["start"],
+                end_time=data["end"],
+                instructor=data["instructor"],
+                room=data["room"],
+            )
+        )
     db.session.commit()
-    flash("Class meeting added to your timetable.", "success")
+
+    if len(days) == 1:
+        flash("Class meeting added to your timetable.", "success")
+    else:
+        flash(
+            f"{len(days)} class meetings added to {data['course'].code} "
+            "without creating duplicate courses.",
+            "success",
+        )
     return redirect(url_for("schedule.index"))
 
 

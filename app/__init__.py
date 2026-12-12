@@ -52,7 +52,21 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["csrf_token"] = csrf_token
 
-    from .appearance import ALARMS, AMBIENTS, CHART_TYPES, COURSE_COLORS, THEMES
+    from .academics import (
+        ASSESSMENT_CATEGORIES,
+        ASSESSMENT_STATUSES,
+        EVENT_CATEGORIES,
+        GOAL_KINDS,
+        format_countdown,
+    )
+    from .appearance import (
+        ALARMS,
+        AMBIENTS,
+        CHART_TYPES,
+        COURSE_COLORS,
+        MUSIC,
+        THEMES,
+    )
     from .services import DAY_NAMES, format_minutes, format_until, trash_count
 
     @app.context_processor
@@ -61,21 +75,34 @@ def create_app(config_class=Config) -> Flask:
             "THEMES": THEMES,
             "ALARMS": ALARMS,
             "AMBIENTS": AMBIENTS,
+            "MUSIC": MUSIC,
             "COURSE_COLORS": COURSE_COLORS,
             "CHART_TYPES": CHART_TYPES,
             "DAY_NAMES": DAY_NAMES,
+            "ASSESSMENT_CATEGORIES": ASSESSMENT_CATEGORIES,
+            "ASSESSMENT_STATUSES": ASSESSMENT_STATUSES,
+            "EVENT_CATEGORIES": EVENT_CATEGORIES,
+            "GOAL_KINDS": GOAL_KINDS,
             "format_minutes": format_minutes,
             "format_until": format_until,
+            "format_countdown": format_countdown,
             "trash_count": trash_count(current_user.id)
             if current_user.is_authenticated
             else 0,
         }
 
     from .routes.analytics import analytics_bp
+    from .routes.assignments import assignments_bp
     from .routes.auth import auth_bp
+    from .routes.calendar import calendar_bp
     from .routes.courses import courses_bp
     from .routes.flashcards import quizzes_bp
+    from .routes.focus import focus_bp
+    from .routes.goals import goals_bp
+    from .routes.grades import grades_bp
     from .routes.main import main_bp
+    from .routes.notes import notes_bp
+    from .routes.practice import practice_bp
     from .routes.schedule import schedule_bp
     from .routes.settings import settings_bp
     from .routes.tasks import tasks_bp
@@ -88,6 +115,13 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(courses_bp)
     app.register_blueprint(schedule_bp)
     app.register_blueprint(tasks_bp)
+    app.register_blueprint(calendar_bp)
+    app.register_blueprint(assignments_bp)
+    app.register_blueprint(notes_bp)
+    app.register_blueprint(goals_bp)
+    app.register_blueprint(practice_bp)
+    app.register_blueprint(grades_bp)
+    app.register_blueprint(focus_bp)
     app.register_blueprint(timer_bp)
     app.register_blueprint(quizzes_bp)
     app.register_blueprint(analytics_bp)

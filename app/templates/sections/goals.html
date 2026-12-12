@@ -1,0 +1,152 @@
+{% extends "app.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}Study Goals &middot; Index{% endblock %}
+
+{% block page %}
+<div class="page-head">
+  <div class="page-head-text">
+    <h1 class="page-title">Daily Study Goals</h1>
+    <p class="page-subtitle">Set targets for time, tasks, courses, flashcards or a specific requirement.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a class="icon-btn" href="{{ url_for('goals.index', date=prev_date) }}" aria-label="Previous day">
+      <i class="bi bi-chevron-left" aria-hidden="true"></i>
+    </a>
+    <span class="fw-semibold">{{ anchor.strftime('%a, %b %d') }}</span>
+    <a class="icon-btn" href="{{ url_for('goals.index', date=next_date) }}" aria-label="Next day">
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </a>
+    <a class="btn btn-outline-dark btn-sm" href="{{ url_for('goals.index', date=today.isoformat()) }}">Today</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Goals for {{ anchor.strftime('%B %d') }}</h2>
+          <span class="panel-hint">{{ summary.completed }} of {{ summary.total }} met</span>
+        </div>
+
+        {% if summary.rows %}
+          <div class="goal-track mb-4" aria-hidden="true">
+            <div class="goal-fill" style="width: {{ summary.percent }}%"></div>
+          </div>
+          <ul class="goal-list">
+            {% for row in summary.rows %}
+              <li class="goal-row{% if row.complete %} is-complete{% endif %}">
+                <span class="goal-icon"><i class="bi {{ row.icon }}" aria-hidden="true"></i></span>
+                <div class="goal-body">
+                  <div class="d-flex justify-content-between align-items-baseline gap-2">
+                    <p class="goal-name">{{ row.name }}</p>
+                    <span class="goal-value">{{ row.value_label }} / {{ row.target_label }} {{ row.unit }}</span>
+                  </div>
+                  <div class="goal-track goal-track-sm" aria-hidden="true">
+                    <div class="goal-fill" style="width: {{ row.percent }}%"></div>
+                  </div>
+                  <p class="goal-meta">
+                    {% if row.complete %}
+                      Goal met
+                    {% else %}
+                      {{ row.remaining_label }} {{ row.unit }} remaining
+                    {% endif %}
+                  </p>
+                </div>
+                <form method="post" action="{{ url_for('goals.delete', goal_id=row.goal.id) }}"
+                      data-confirm="Remove this daily goal?"
+                      data-confirm-title="Delete goal?"
+                      data-confirm-note="The recorded study history stays in your account."
+                      data-confirm-action="Delete Goal">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="icon-btn icon-btn-xs" type="submit" aria-label="Delete goal">
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
+                  </button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {{ ui.empty_state(
+            "bi-flag",
+            "No goals for this day",
+            "Add a target for study minutes, completed tasks, courses reviewed, flashcards or an academic requirement."
+          ) }}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body p-4">
+        <h2 class="panel-title mb-3">Add a goal</h2>
+        <form method="post" action="{{ url_for('goals.create') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="goal_date" value="{{ anchor.isoformat() }}">
+          <div class="row g-3">
+            <div class="col-12 col-lg-6">
+              <label class="form-label" for="goalKind">Goal type</label>
+              <select class="form-select" id="goalKind" name="kind">
+                {% for item in goal_kinds %}
+                  <option value="{{ item.id }}">{{ item.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-lg-3">
+              <label class="form-label" for="goalTarget">Target</label>
+              <input class="form-control" id="goalTarget" name="target" type="number"
+                     min="0.5" step="0.5" value="60" required>
+            </div>
+            <div class="col-6 col-lg-3">
+              <label class="form-label" for="goalAssessment">Requirement</label>
+              <select class="form-select" id="goalAssessment" name="assessment_id">
+                <option value="">Any completed</option>
+                {% for item in assessments %}
+                  <option value="{{ item.id }}">{{ item.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <p class="form-text mt-2">
+            Progress is calculated automatically from recorded study sessions, completed tasks,
+            reviewed courses, flashcard reviews and completed requirements.
+          </p>
+          <button class="btn btn-primary" type="submit">Add goal</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Weekly overview</h2>
+          <span class="panel-hint">7 days</span>
+        </div>
+        <div class="goal-history">
+          {% for day in history %}
+            <a class="goal-history-row" href="{{ url_for('goals.index', date=day.day.isoformat()) }}">
+              <span class="goal-history-day">
+                {{ day.day.strftime('%a') }}
+                <span class="goal-history-date">{{ day.day.strftime('%d') }}</span>
+              </span>
+              <span class="goal-history-track" aria-hidden="true">
+                <span class="goal-fill" style="width: {{ day.percent }}%"></span>
+              </span>
+              <span class="goal-history-value">
+                {% if day.total %}{{ day.completed }}/{{ day.total }}{% else %}—{% endif %}
+              </span>
+            </a>
+          {% endfor %}
+        </div>
+        <hr class="panel-divider">
+        <p class="form-text mb-0">
+          Daily goals use only your own recorded activity. Weekly totals are a simple sum
+          of each day's own goals — no invented targets.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

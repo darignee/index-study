@@ -10,12 +10,16 @@ from sqlalchemy import inspect, text
 from .extensions import db
 
 USER_COLUMNS = {
+    "nickname": "VARCHAR(60)",
     "theme": "VARCHAR(32) NOT NULL DEFAULT 'mono'",
     "alarm_sound": "VARCHAR(32) NOT NULL DEFAULT 'chime'",
     "alarm_volume": "INTEGER NOT NULL DEFAULT 70",
     "alarm_muted": "BOOLEAN NOT NULL DEFAULT 0",
     "ambient_sound": "VARCHAR(32) NOT NULL DEFAULT 'none'",
     "ambient_volume": "INTEGER NOT NULL DEFAULT 35",
+    "bg_music": "VARCHAR(32) NOT NULL DEFAULT 'none'",
+    "bg_music_volume": "INTEGER NOT NULL DEFAULT 40",
+    "bg_music_enabled": "BOOLEAN NOT NULL DEFAULT 0",
     "weekly_goal_hours": "FLOAT NOT NULL DEFAULT 10",
     "analytics_chart": "VARCHAR(16) NOT NULL DEFAULT 'bar'",
 }
@@ -30,6 +34,7 @@ TABLE_COLUMNS = {
     "flashcards": {"deleted_at": "DATETIME"},
     "quizzes": {"deleted_at": "DATETIME"},
     "course_resources": {"deleted_at": "DATETIME"},
+    "grade_entries": {"weight": "FLOAT"},
 }
 
 

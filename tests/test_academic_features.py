@@ -73,6 +73,14 @@ class AcademicFeaturesTestCase(unittest.TestCase):
         response = self.client.get("/dashboard")
         self.assertIn(b"Welcome back, Dee", response.data)
 
+    def test_profile_settings_has_confirmed_logout_button(self):
+        response = self.client.get("/settings/profile")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'action="/auth/logout"', response.data)
+        self.assertIn(b'data-confirm="Are you sure you want to log out?"', response.data)
+        self.assertIn(b"btn-logout", response.data)
+        self.assertIn(b"Log out", response.data)
+
     def test_subtasks_do_not_change_main_task_status(self):
         self.client.post("/tasks/new", data={"title": "Write essay", "priority": "medium"})
         with self.app.app_context():

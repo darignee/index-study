@@ -1,7 +1,6 @@
 import unittest
 from datetime import date, datetime, time, timedelta
 
-from app.academics import grade_summary
 from app import create_app
 from app.extensions import db
 from app.models import (
@@ -9,12 +8,7 @@ from app.models import (
     CalendarEvent,
     Course,
     Flashcard,
-    GradeCategory,
-    GradeEntry,
-    GradeSettings,
     Note,
-    PracticeExam,
-    PracticeExamAttempt,
     Quiz,
     QuizQuestion,
     StudyGoal,
@@ -237,93 +231,52 @@ class AcademicFeaturesTestCase(unittest.TestCase):
         self.assertIn(b"45 / 60", response.data)
         self.assertIn(b"15 min remaining", response.data)
 
-    def test_practice_exam_copies_questions_and_keeps_original_quiz(self):
+    def test_removed_features_are_gone_while_quizzes_and_flashcards_remain(self):
+        dashboard = self.client.get("/dashboard")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertNotIn(b"Grade Calculator", dashboard.data)
+        self.assertNotIn(b"Exam Practice", dashboard.data)
+        self.assertIn(b"Quizzes", dashboard.data)
+
+        for path in ("/grades/", "/practice/"):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+            self.assertEqual(self.client.post(path).status_code, 404, path)
+
         course = self.make_course()
+        self.client.post(
+            "/quizzes/flashcards/new",
+            data={"course_id": course.id, "front": "Stack order", "back": "LIFO"},
+        )
         with self.app.app_context():
-            quiz = Quiz(course_id=course.id, title="Original quiz")
-            db.session.add(quiz)
-            db.session.flush()
-            db.session.add(
-                QuizQuestion(
-                    quiz_id=quiz.id,
-                    position=0,
-                    prompt="2 + 2?",
-                    options=["3", "4", "5", "6"],
-                    correct_index=1,
-                )
-            )
-            db.session.commit()
-            quiz_id = quiz.id
+            self.assertIsNotNone(Flashcard.query.filter_by(front="Stack order").first())
+        flashcards = self.client.get(f"/quizzes/flashcards?course_id={course.id}")
+        self.assertIn(b"Stack order", flashcards.data)
 
         self.client.post(
-            "/practice/new",
+            "/quizzes/new",
             data={
-                "title": "Practice midterm",
-                "question_order": "sequential",
-                "quiz_ids": [str(quiz_id)],
+                "course_id": course.id,
+                "title": "Remaining quiz",
+                "q_prompt": ["Which structure is FIFO?"],
+                "q_option_a": ["Queue"],
+                "q_option_b": ["Stack"],
+                "q_option_c": ["Tree"],
+                "q_option_d": ["Heap"],
+                "q_correct": ["0"],
             },
         )
         with self.app.app_context():
-            exam = PracticeExam.query.filter_by(title="Practice midterm").first()
-            self.assertIsNotNone(exam)
-            self.assertEqual(len(exam.questions), 1)
-            exam_id = exam.id
-            original = db.session.get(Quiz, quiz_id)
-            self.assertIsNotNone(original)
-            self.assertEqual(len(original.questions), 1)
+            quiz = Quiz.query.filter_by(title="Remaining quiz").first()
+            self.assertIsNotNone(quiz)
+            quiz_id = quiz.id
+            question_id = QuizQuestion.query.filter_by(quiz_id=quiz.id).one().id
 
-        self.client.post(f"/practice/{exam_id}/submit", data={"duration_seconds": "30"})
-        with self.app.app_context():
-            attempt = PracticeExamAttempt.query.filter_by(exam_id=exam_id).first()
-            self.assertEqual(attempt.score, 0)
-            self.assertEqual(attempt.total, 1)
-
-    def test_grade_calculator_weighted_and_missing(self):
-        course = self.make_course()
-        with self.app.app_context():
-            settings = GradeSettings(user_id=self.user().id, course_id=course.id, method="weighted")
-            db.session.add(settings)
-            db.session.flush()
-            exams = GradeCategory(settings_id=settings.id, name="Exams", weight=60)
-            homework = GradeCategory(settings_id=settings.id, name="Homework", weight=40)
-            db.session.add_all([exams, homework])
-            db.session.flush()
-            db.session.add_all(
-                [
-                    GradeEntry(settings_id=settings.id, category_id=exams.id, name="Midterm", score=80, total=100),
-                    GradeEntry(settings_id=settings.id, category_id=homework.id, name="HW 1", score=9, total=10),
-                    GradeEntry(settings_id=settings.id, category_id=homework.id, name="HW 2", score=None, total=10),
-                ]
-            )
-            db.session.commit()
-            summary = grade_summary(settings)
-            self.assertAlmostEqual(summary.current, 84.0)
-            self.assertEqual(len(summary.missing), 1)
-            self.assertEqual(summary.missing[0].name, "HW 2")
-
-    def test_grade_calculator_entry_weights_and_points_method(self):
-        course = self.make_course()
-        with self.app.app_context():
-            settings = GradeSettings(
-                user_id=self.user().id, course_id=course.id, method="weighted"
-            )
-            db.session.add(settings)
-            db.session.flush()
-            db.session.add_all(
-                [
-                    GradeEntry(settings_id=settings.id, name="Essay", score=80, total=100, weight=70),
-                    GradeEntry(settings_id=settings.id, name="Presentation", score=90, total=100, weight=30),
-                ]
-            )
-            db.session.commit()
-            summary = grade_summary(settings)
-            self.assertAlmostEqual(summary.current, 83.0)
-            self.assertEqual(len(summary.entry_weighted), 2)
-
-            settings.method = "points"
-            db.session.commit()
-            summary = grade_summary(settings)
-            self.assertAlmostEqual(summary.current, 85.0)
+        submit = self.client.post(
+            f"/quizzes/{quiz_id}/submit", data={f"q_{question_id}": "0"}
+        )
+        self.assertEqual(submit.status_code, 302)
+        history = self.client.get("/quizzes/attempts")
+        self.assertIn(b"Remaining quiz", history.data)
 
     def test_course_purge_detaches_new_records(self):
         course = self.make_course()

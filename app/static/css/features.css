@@ -1,7 +1,6 @@
 /* ============================================================
    Index — MODIFY 104 feature styles
-   Academic calendar, assignments, notes, focus, goals,
-   practice exams and grade calculator.
+   Academic calendar, assignments, notes, focus and goals.
    ============================================================ */
 
 /* ---------- Shared additions ---------- */
@@ -1029,172 +1028,6 @@
 .focus-task-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-task-course { font-size: 0.7rem; color: var(--muted-2); }
 
-/* ---------- Practice exams ---------- */
-
-.practice-card { border-left: 3px solid var(--ink); }
-.practice-title { font-size: 1rem; font-weight: 600; margin: 0; }
-.practice-meta { font-size: 0.78rem; color: var(--muted-2); margin: 0.35rem 0 0.7rem; }
-.practice-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
-.practice-score { font-size: 1.05rem; font-weight: 600; margin: 0; }
-.practice-score.small { font-size: 0.85rem; font-weight: 500; }
-
-.quiz-pick-list { display: flex; flex-direction: column; gap: 0.4rem; }
-
-.quiz-pick {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.quiz-pick:hover { border-color: var(--ink); }
-.quiz-pick-body { display: flex; flex-direction: column; }
-.quiz-pick-title { font-size: 0.88rem; font-weight: 500; }
-.quiz-pick-meta { font-size: 0.74rem; color: var(--muted-2); }
-
-.manual-question {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0.8rem;
-  margin-bottom: 0.75rem;
-}
-
-.manual-legend {
-  float: none;
-  width: auto;
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted-2);
-  padding: 0 0.3rem;
-  margin-bottom: 0.3rem;
-}
-
-.practice-take-card { max-width: 860px; }
-
-.practice-progress { height: 5px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
-.practice-progress-bar { height: 100%; background: var(--ink); transition: width 0.2s ease; width: 0; }
-
-.practice-question { border: 0; padding: 0; margin: 1rem 0 1.5rem; }
-.practice-question[hidden] { display: none; }
-
-.practice-prompt { font-size: 1.08rem; font-weight: 600; margin-bottom: 0.9rem; float: none; width: auto; }
-
-.practice-options { display: flex; flex-direction: column; gap: 0.5rem; }
-
-.practice-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  padding: 0.65rem 0.8rem;
-  cursor: pointer;
-}
-
-.practice-option:hover { border-color: var(--ink); }
-.practice-option input { margin-top: 0.2rem; }
-.practice-option:has(input:checked) { border-color: var(--ink); background: var(--page); }
-
-.practice-option-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--page);
-  font-size: 0.7rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.practice-option-text { font-size: 0.9rem; }
-
-.practice-clock { text-align: right; }
-.practice-clock-value { display: block; font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.practice-clock-value.is-low { color: #b91c1c; }
-
-.practice-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
-.practice-actions #practiceSubmit { margin-left: auto; }
-
-.practice-review-list { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.75rem; }
-
-.practice-review-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.45rem 0.6rem;
-  background: #fff;
-  text-align: left;
-  font-size: 0.84rem;
-}
-
-.practice-review-row:hover { border-color: var(--ink); }
-.practice-review-row.is-missing { border-color: #f59e0b; }
-.practice-review-index { width: 20px; height: 20px; border-radius: 50%; background: var(--page); font-size: 0.7rem; display: inline-flex; align-items: center; justify-content: center; }
-.practice-review-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.practice-review-state { font-size: 0.7rem; color: var(--muted-2); }
-
-.practice-big { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.04em; margin: 0 0 0.2rem; }
-.practice-question-list { padding-left: 1.2rem; font-size: 0.88rem; color: var(--ink-soft); }
-.practice-question-list li { margin-bottom: 0.4rem; }
-
-.practice-result-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.85rem; }
-.practice-result { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.85rem; }
-.practice-result.is-correct { border-left: 3px solid #059669; }
-.practice-result.is-wrong { border-left: 3px solid #dc2626; }
-.result-icon { font-size: 1.1rem; }
-.is-correct .result-icon { color: #059669; }
-.is-wrong .result-icon { color: #dc2626; }
-.practice-answer { font-size: 0.82rem; margin: 0 0 0.3rem; color: var(--muted-2); }
-.is-correct-answer { color: #065f46; }
-.practice-explanation { font-size: 0.82rem; background: var(--page); border-radius: 6px; padding: 0.55rem 0.65rem; margin: 0.3rem 0 0; color: var(--ink-soft); }
-
-.attempts-table { font-size: 0.84rem; }
-.attempts-table th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-2); font-weight: 600; }
-.attempt-percent { font-weight: 600; }
-.attempt-percent.is-pass { color: #047857; }
-
-/* ---------- Grades ---------- */
-
-.grade-card { border-top: 3px solid var(--ink); }
-.grade-course { font-size: 1rem; font-weight: 600; margin: 0; }
-.grade-value { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.03em; }
-.grade-meta { font-size: 0.78rem; color: var(--muted-2); margin: 0.3rem 0; }
-.grade-big { font-size: 2.8rem; font-weight: 700; letter-spacing: -0.04em; margin: 0.2rem 0; }
-.grade-big-sm { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.03em; margin: 0 0 0.2rem; }
-
-.grade-weight-track { height: 6px; border-radius: 999px; background: var(--line-soft); overflow: hidden; margin: 0.5rem 0 0.3rem; }
-.grade-weight-fill { height: 100%; background: var(--ink); }
-
-.grade-facts { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 1rem; }
-.grade-facts > div { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.8rem; border-bottom: 1px solid var(--line-soft); padding-bottom: 0.35rem; }
-.grade-facts span { color: var(--muted-2); }
-.grade-facts strong { font-weight: 600; text-align: right; }
-
-.missing-box { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: 0.6rem 0.75rem; background: #fffbeb; }
-.missing-pill { font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.4rem; border-radius: 999px; background: #fef3c7; color: #92400e; }
-.grade-table tr.is-missing td { background: #fffbeb; }
-.grade-table { font-size: 0.82rem; }
-.grade-table th { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-2); font-weight: 600; }
-
-.category-list { display: flex; flex-direction: column; gap: 0.6rem; }
-.category-row { display: flex; align-items: flex-start; gap: 0.4rem; border-bottom: 1px solid var(--line-soft); padding-bottom: 0.6rem; }
-.category-main { flex: 1; min-width: 0; }
-.category-main form { flex-wrap: wrap; }
-.category-weight-input { max-width: 88px; }
-.category-pct { font-size: 0.78rem; color: var(--muted-2); }
-
-.estimate-box { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0.75rem; background: var(--page); }
-.estimate-box.is-possible { border-color: var(--ink); }
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 767.98px) {
@@ -1206,12 +1039,8 @@
   .profile-readonly { grid-template-columns: 1fr; }
   .assessment-side { flex-direction: row; flex-wrap: wrap; min-width: 0; }
   .assessment-side > * { flex: 1; min-width: 130px; }
-  .practice-actions #practiceSubmit { margin-left: 0; }
-  .practice-stats { grid-template-columns: repeat(3, 1fr); }
 }
 
 @media (max-width: 575.98px) {
   .note-grid { grid-template-columns: 1fr; }
-  .practice-big { font-size: 2.1rem; }
-  .grade-big { font-size: 2.2rem; }
 }

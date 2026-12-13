@@ -319,53 +319,5 @@
     </div>
   </div>
 
-  <div class="col-12 col-xl-6">
-    <div class="card panel h-100">
-      <div class="card-body p-4">
-        <div class="panel-head">
-          <h2 class="panel-title">Practice exams</h2>
-          <a class="panel-link" href="{{ url_for('practice.create', course_id=course.id) }}">New practice</a>
-        </div>
-        {% if practice_exams %}
-          <ul class="plain-list">
-            {% for exam in practice_exams %}
-              <li class="plain-row">
-                <i class="bi bi-mortarboard" aria-hidden="true"></i>
-                <div class="plain-body">
-                  <a class="plain-title" href="{{ url_for('practice.detail', exam_id=exam.id) }}">{{ exam.title }}</a>
-                  <p class="plain-meta">{{ exam.questions|length }} question{{ '' if exam.questions|length == 1 else 's' }}</p>
-                </div>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="empty-inline mb-0">No practice exams for this course yet.</p>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-xl-6">
-    <div class="card panel h-100">
-      <div class="card-body p-4">
-        <div class="panel-head">
-          <h2 class="panel-title">Grades</h2>
-          <a class="panel-link" href="{{ url_for('grades.detail', course_id=course.id) }}">Open calculator</a>
-        </div>
-        {% if grade and grade.current is not none %}
-          <p class="grade-big-sm">{{ grade.current }}%</p>
-          <p class="panel-hint">
-            {{ grade.method_name }} · {{ grade.valid|length }} graded
-            {% if grade.missing %} · {{ grade.missing|length }} missing{% endif %}
-          </p>
-        {% else %}
-          <p class="empty-inline mb-0">
-            No grades entered for this course yet.
-            <a href="{{ url_for('grades.detail', course_id=course.id) }}">Set up grading</a>.
-          </p>
-        {% endif %}
-      </div>
-    </div>
-  </div>
 </div>
 {% endblock %}

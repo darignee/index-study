@@ -34,8 +34,18 @@ TABLE_COLUMNS = {
     "flashcards": {"deleted_at": "DATETIME"},
     "quizzes": {"deleted_at": "DATETIME"},
     "course_resources": {"deleted_at": "DATETIME"},
-    "grade_entries": {"weight": "FLOAT"},
 }
+
+# Tables that belonged only to the removed Grade Calculator and Exam Practice
+# features. They are dropped in child-to-parent order so no foreign keys dangle.
+OBSOLETE_TABLES = (
+    "practice_exam_attempts",
+    "practice_exam_questions",
+    "practice_exams",
+    "grade_entries",
+    "grade_categories",
+    "grade_settings",
+)
 
 
 def _add_missing_columns(table: str, columns: dict[str, str], existing: set[str]) -> None:
@@ -49,6 +59,10 @@ def upgrade_schema() -> None:
 
     inspector = inspect(db.engine)
     tables = set(inspector.get_table_names())
+
+    for table in OBSOLETE_TABLES:
+        if table in tables:
+            db.session.execute(text(f"DROP TABLE IF EXISTS {table}"))
 
     if "users" in tables:
         existing = {column["name"] for column in inspector.get_columns("users")}

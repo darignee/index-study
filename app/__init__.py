@@ -99,10 +99,8 @@ def create_app(config_class=Config) -> Flask:
     from .routes.flashcards import quizzes_bp
     from .routes.focus import focus_bp
     from .routes.goals import goals_bp
-    from .routes.grades import grades_bp
     from .routes.main import main_bp
     from .routes.notes import notes_bp
-    from .routes.practice import practice_bp
     from .routes.schedule import schedule_bp
     from .routes.settings import settings_bp
     from .routes.tasks import tasks_bp
@@ -119,8 +117,6 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(assignments_bp)
     app.register_blueprint(notes_bp)
     app.register_blueprint(goals_bp)
-    app.register_blueprint(practice_bp)
-    app.register_blueprint(grades_bp)
     app.register_blueprint(focus_bp)
     app.register_blueprint(timer_bp)
     app.register_blueprint(quizzes_bp)

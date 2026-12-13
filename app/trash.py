@@ -11,7 +11,6 @@ from .models import (
     CourseResource,
     Flashcard,
     Note,
-    PracticeExam,
     Quiz,
     StudyGoal,
     StudySession,
@@ -152,7 +151,6 @@ def purge_item(user_id: int, kind: str, item_id: int) -> tuple[bool, str]:
         Note.query.filter_by(course_id=item.id).update({"course_id": None})
         Assessment.query.filter_by(course_id=item.id).update({"course_id": None})
         CalendarEvent.query.filter_by(course_id=item.id).update({"course_id": None})
-        PracticeExam.query.filter_by(course_id=item.id).update({"course_id": None})
         db.session.delete(item)
     elif kind == "resource":
         delete_upload(item.course_id, item.stored_name)

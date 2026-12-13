@@ -2,8 +2,7 @@
 
 An academic workspace for students, built with Flask, SQLite and SQLAlchemy. Courses,
 schedules, tasks, a study timer, flashcards and quizzes, a calendar, assignments and
-exams, notes, daily study goals, focus mode, exam practice, a grade calculator and
-weekly analytics live in one interface. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the
+exams, notes, daily study goals, focus mode and weekly analytics live in one interface. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the
 feature list, DSA mapping and business rules.
 
 **Current state:** complete. Accounts, the seven navigation groups, the global study
@@ -71,11 +70,10 @@ app/
   __init__.py             App factory, blueprint registration, context globals
   extensions.py           SQLAlchemy and Flask-Login instances
   models.py               Users, courses, schedule, tasks, sessions, quizzes,
-                          calendar events, assessments, notes, goals, practice
-                          exams and grade records
+                          calendar events, assessments, notes and goals
   schema.py               Additive SQLite column upgrades
   services.py             Streaks, analytics, upcoming classes, task ordering, trash
-  academics.py            Academic counts, countdowns, goal progress and grades
+  academics.py            Academic counts, countdowns and goal progress
   rich_text.py            Allow-list sanitizer for the notes editor
   appearance.py           Theme, alarm, ambient, music and course-color constants
   security.py             Session-based CSRF tokens
@@ -91,8 +89,6 @@ app/
     notes.py              Notes, search, autosave and Recently Deleted
     goals.py              Daily study goals and history
     focus.py              Distraction-free focus workspace
-    practice.py           Practice exams copied from quiz questions
-    grades.py             Weighted/points grade calculator
     timer.py              Timer page and session-completion API
     flashcards.py         Flashcards, quizzes, attempts and history
     analytics.py          Weekly statistics, goals and chart selection
@@ -105,12 +101,11 @@ app/
     sections/             One template per section
   static/
     css/style.css         Design system and theme variables
-    css/features.css      Calendar, notes, grades, practice and focus styles
+    css/features.css      Calendar, notes, focus and goal styles
     js/app.js             Forms, flashcards, review tracking, quiz builder
     js/timer.js           Global timer, alarm sequencing, session saving
     js/audio.js           Synthesized alarm, ambient and background music
     js/notes.js           Notes toolbar and autosave
-    js/practice.js        One-question-at-a-time practice flow
     js/focus.js           Focus task, course and duration helpers
     img/logo.svg          Compass-and-needle "Index" mark
 tests/
@@ -118,7 +113,7 @@ tests/
   test_sections.py        Every section route and navigation state
   test_features.py        CRUD, soft delete, timer, quizzes, preferences, analytics
   test_academic_features.py
-                          Calendar, subtasks, notes, goals, practice and grades
+                          Calendar, subtasks, notes and goals
 ```
 
 ## Sections
@@ -130,11 +125,11 @@ tests/
 | Calendar | `/calendar/` | Month, week and day views with classes and deadlines |
 | Schedule | `/schedule/` | Multi-day timetable and class details |
 | Tasks | `/tasks/` | Priorities, subtasks, completion and Recently Deleted |
-| Study Tools | `/assignments/` | Assignments and exams, notes, timer, quizzes, practice and focus |
-| Progress | `/goals/` | Study goals, analytics, grade calculator and target estimates |
+| Study Tools | `/assignments/` | Assignments and exams, notes, timer, quizzes and focus |
+| Progress | `/goals/` | Study goals and analytics |
 
-Study Tools contains Assignments & Exams, Notes, Timer, Quizzes, Exam Practice and Focus
-Mode. Progress contains Study Goals, Analytics and the Grade Calculator. Every section is
+Study Tools contains Assignments & Exams, Notes, Timer, Quizzes and Focus
+Mode. Progress contains Study Goals and Analytics. Every section is
 reachable from the top navigation in any order; there is no sequential or stage-based
 flow. Section URLs end in a trailing slash.
 

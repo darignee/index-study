@@ -12,7 +12,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
-from ..academics import assessment_state, format_countdown, grade_summary
+from ..academics import assessment_state, format_countdown
 from ..appearance import COURSE_COLOR_IDS
 from ..extensions import db
 from ..models import (
@@ -20,7 +20,6 @@ from ..models import (
     Course,
     CourseResource,
     Note,
-    PracticeExam,
     StudySession,
     Task,
 )
@@ -154,10 +153,6 @@ def detail(course_id):
     for assessment in assessments:
         assessment.state = assessment_state(assessment)
         assessment.countdown = format_countdown(assessment.due_at)
-    practice_exams = [
-        exam for exam in course.practice_exams if exam.deleted_at is None
-    ]
-    grade = grade_summary(course.grade_settings) if course.grade_settings else None
 
     return render_template(
         "sections/course_detail.html",
@@ -172,8 +167,6 @@ def detail(course_id):
         today=datetime.now(),
         notes=notes,
         assessments=assessments,
-        practice_exams=practice_exams,
-        grade=grade,
     )
 
 

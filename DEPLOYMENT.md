@@ -1,152 +1,203 @@
-# Deploying Index on Render
+# Deploying Index for free
 
-Index is a Flask app backed by SQLite and local file uploads. On Render, both
-the database and the uploads folder must live on a persistent disk so accounts,
-study history and course materials survive restarts and redeploys.
+Index is a Flask app with SQLite locally and PostgreSQL in production. This guide
+uses **only free services**:
 
-## What is in this repository
+| Service | What it does | Cost |
+| --- | --- | --- |
+| GitHub | Stores the source code | Free |
+| Render Web Service (Free instance) | Runs the Flask app | Free |
+| Neon Postgres (Free plan) | Stores accounts, courses, tasks, notes, quizzes and study data | Free |
 
-- `render.yaml` — a Render Blueprint for the web service and its disk.
-- `wsgi.py` — the gunicorn entry point.
-- `config.py` — reads `DATABASE_URL`, `UPLOAD_FOLDER`, `SECRET_KEY` and
-  `SESSION_COOKIE_SECURE` from environment variables.
-- `/healthz` — a lightweight health check used by Render.
+Nothing in this guide requires a paid Render plan, a Render disk, or a credit
+card. If Render shows **$7/month** or asks you to choose **Starter**, stop: the
+Free instance type has not been selected.
 
-## Important plan requirement
+## Why the database is not on Render
 
-Render persistent disks are **not available on the free web-service plan**.
-The Blueprint uses the paid `starter` plan. If you deploy on a free instance,
-the service starts but the disk cannot be attached and the database would be
-lost on every deploy/restart, which breaks the requirement to preserve data.
+Render's free PostgreSQL databases **expire 30 days after creation**. After that
+they stop working unless you upgrade to a paid database. That is not suitable for
+student accounts and coursework.
 
-## Option A — Blueprint (recommended)
+Render's free web service also has **no persistent disk**. A SQLite file inside
+the app would be deleted on every deploy or restart.
 
-1. Push this repository to GitHub/GitLab.
-2. In the Render dashboard choose **New → Blueprint**.
-3. Select the repository. Render reads `render.yaml`.
-4. Apply the Blueprint. Render creates:
-   - web service `index-study`
-   - disk `index-data` mounted at `/var/data`
-   - `SECRET_KEY` generated automatically
-   - `DATABASE_URL=sqlite:////var/data/studysync.db`
-   - `UPLOAD_FOLDER=/var/data/uploads`
-   - `SESSION_COOKIE_SECURE=1`
-5. Wait for the first deploy to finish, then open the service URL.
+For those reasons, production uses **Neon Postgres**, which has a free plan with
+no time limit. Neon's free plan currently includes about **1 GB of storage** and
+a monthly compute allowance, and its compute can scale to zero when idle. Check
+Neon's pricing page for current limits before relying on it long-term.
 
-## Option B — manual web service
+## Free-tier limitations
 
-Use these exact settings if you prefer the dashboard:
+- The Render service **spins down after inactivity**. The first visit afterwards
+  can take 30–60 seconds.
+- The free instance has **0.1 CPU and 512 MB RAM**. Index is lightweight, but
+  heavy simultaneous use will be slow.
+- **Database data persists** in Neon across deploys and restarts.
+- **Uploaded course files do not persist** on free Render because there is no
+  disk. Use link resources for important materials, or add free object storage
+  later. Links stored in the database are safe.
+- Render free services have monthly usage limits. If they are exceeded, the
+  service may be suspended until the next month.
 
-| Setting | Value |
+## Files used by Render
+
+- `wsgi.py` — the app entry point used by gunicorn.
+- `requirements.txt` — Python dependencies, including the Postgres driver.
+- `render.yaml` — optional Blueprint using the free plan and no disk.
+- `/healthz` — health-check endpoint.
+- `.python-version` — pins Python 3.12.5.
+
+## Step 1 — Back up the local database
+
+Your existing data stays on your Mac. Make a backup before doing anything else:
+
+```bash
+cd "/Users/darigne/Documents/Default Project"
+cp instance/studysync.db instance/studysync-backup.db
+```
+
+The local SQLite database is ignored by Git and is never uploaded to GitHub.
+
+The live site starts with a new, empty Neon database. If you later want to copy
+your existing accounts and records into production, that is a separate migration
+step. Do not delete the local database.
+
+## Step 2 — Create the free Neon database
+
+1. Go to <https://neon.com> and create a free account. No credit card is needed
+   for the Free plan.
+2. Create a project named `index`.
+3. Choose a region close to your Render region, for example **AWS us-west-2
+   (Oregon)** if Render is in Oregon.
+4. Open **Connection Details** and copy the connection string. It looks like:
+
+   ```text
+   postgresql://USER:PASSWORD@ep-xxxx-pooler.us-west-2.aws.neon.tech/neondb?sslmode=require
+   ```
+
+5. Keep this string secret. It is the database password. Do not commit it to
+   GitHub, paste it in a screenshot, or put it in `config.py`.
+
+The app reads it from the `DATABASE_URL` environment variable.
+
+## Step 3 — Create the free Render web service
+
+1. Sign in at <https://dashboard.render.com>.
+2. Click **New → Web Service**.
+3. Connect your GitHub account if prompted and select the repository that
+   contains Index.
+4. Fill in the form:
+
+| Field | Value |
 | --- | --- |
-| Environment | Python |
-| Build command | `pip install -r requirements.txt` |
-| Start command | `gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120` |
-| Health check path | `/healthz` |
-| Plan | Starter (or any plan that supports disks) |
+| Name | `index-study` (or any name) |
+| Region | Oregon (or the region closest to you) |
+| Branch | `main` |
+| Root Directory | leave blank |
+| Runtime | `Python 3` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120` |
+| Instance Type | **Free** |
 
-Environment variables:
+5. Under **Advanced**, set the health check path to:
+
+   ```text
+   /healthz
+   ```
+
+6. Add these environment variables:
 
 | Key | Value |
 | --- | --- |
 | `PYTHON_VERSION` | `3.12.5` |
-| `SECRET_KEY` | click **Generate** (never commit a real key) |
-| `DATABASE_URL` | `sqlite:////var/data/studysync.db` |
-| `UPLOAD_FOLDER` | `/var/data/uploads` |
+| `SECRET_KEY` | click **Generate** |
+| `DATABASE_URL` | the Neon connection string from Step 2 |
 | `SESSION_COOKIE_SECURE` | `1` |
 
-Persistent disk:
+Do **not** add `UPLOAD_FOLDER` pointing at `/var/data`, and do **not** add a
+Render disk. Free services cannot attach persistent disks.
 
-| Setting | Value |
-| --- | --- |
-| Name | `index-data` |
-| Mount path | `/var/data` |
-| Size | 1 GB (enough for this app) |
+7. Confirm the summary says **Free** and **$0/month**. If it says Starter or
+   $7/month, go back and change the instance type.
+8. Click **Deploy web service**.
 
-Do not set a relative SQLite path such as `sqlite:///studysync.db` in
-production: it resolves inside the ephemeral app directory and is wiped on
-deploy.
+### Optional: Blueprint instead of the manual form
 
-## Migrating your existing database
+The repository contains `render.yaml`, which is already set to:
 
-The schema upgrade runs automatically on start (`app/schema.py`), so an older
-copy of `instance/studysync.db` is upgraded in place. Transfer the existing
-database before the first real use so accounts and records are preserved.
+- `plan: free`
+- no disk
+- the correct build and start commands
+- a generated `SECRET_KEY`
+- a `DATABASE_URL` you enter during setup
 
-### Transfer with an SQL dump (works in the Render Shell)
+Use **New → Blueprint**, select the repository, and paste the Neon connection
+string when Render asks for `DATABASE_URL`. Still confirm the plan is Free before
+applying it.
 
-On your computer:
+## Step 4 — Check the deploy logs
+
+Open the service → **Logs**. A successful deploy shows lines similar to:
+
+```text
+Starting gunicorn
+Listening at: http://0.0.0.0:...
+Booting worker
+```
+
+The first startup also runs `db.create_all()`, which creates the Postgres tables.
+
+Common errors:
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'wsgi'` | Wrong start command or root directory | Use `gunicorn wsgi:app ...` and leave Root Directory blank |
+| `could not connect to server` | Wrong `DATABASE_URL` | Re-copy the Neon connection string |
+| `permission denied for schema public` | Neon role/permission issue | Use the connection string Neon provided for the project owner |
+| `PermissionError: /var/data` | Paid disk paths used on free | Remove `UPLOAD_FOLDER` and any `/var/data` values |
+| Health check failed | App did not bind to `$PORT` | Use the full start command above |
+
+## Step 5 — Verify the live site
+
+1. Open:
+
+   ```text
+   https://YOUR-SERVICE.onrender.com/healthz
+   ```
+
+   It should return:
+
+   ```json
+   {"status":"ok"}
+   ```
+
+2. Open the site root and register a new account.
+3. Create a course, task, flashcard and quiz.
+4. Log out, log back in, and confirm the records are still there.
+5. Redeploy from Render and confirm the records are still there. This proves the
+   data is in Neon rather than the temporary Render filesystem.
+
+## Step 6 — Future updates
+
+After changing the project locally:
 
 ```bash
 cd "/Users/darigne/Documents/Default Project"
-sqlite3 instance/studysync.db .dump | gzip -9 | base64 > /tmp/index-db.b64
-wc -c /tmp/index-db.b64
+PYTHONPATH=. ./venv/bin/pytest
+git add .
+git commit -m "Describe the change"
+git push
 ```
 
-Open the Render service → **Shell**, then create the file from the base64 text.
-If the file is small you can paste it with a heredoc:
+Render watches the connected branch. When `main` changes, it redeploys
+automatically. To redeploy manually, open the service and choose
+**Manual Deploy → Deploy latest commit**.
 
-```bash
-mkdir -p /var/data
-base64 -d > /tmp/index-db.gz <<'EOF'
-PASTE_THE_BASE64_TEXT_HERE
-EOF
-```
+## Security checklist
 
-Then replace the live database and restart the service:
-
-```bash
-gzip -dc /tmp/index-db.gz > /var/data/studysync.db
-ls -lh /var/data/studysync.db
-```
-
-Use the dashboard **Manual Deploy → Restart service** (or redeploy) after the
-file is in place. Starting from an SQL dump also recreates indexes and avoids
-SQLite journal/WAL files from the old machine.
-
-> The app also creates empty tables on first start if no database exists. In
-> that case you can register accounts fresh, but the original records are not
-> carried over automatically.
-
-### Transfer uploaded course files
-
-From the project directory:
-
-```bash
-tar -czf /tmp/index-uploads.tgz -C instance uploads
-base64 < /tmp/index-uploads.tgz > /tmp/index-uploads.b64
-```
-
-Then in the Render Shell:
-
-```bash
-mkdir -p /var/data
-base64 -d > /tmp/index-uploads.tgz <<'EOF'
-PASTE_THE_BASE64_TEXT_HERE
-EOF
-tar -xzf /tmp/index-uploads.tgz -C /var/data
-```
-
-This recreates `/var/data/uploads`. File resources in the database reference
-their stored names, so keep the folder structure.
-
-## Verify the deployment
-
-1. Open `https://<your-service>.onrender.com/healthz` and confirm
-   `{"status":"ok"}`.
-2. Log in with an existing account (if you migrated the database) or register
-   a new one.
-3. Create a course, a task and a class meeting; reload the page.
-4. Restart the service from the Render dashboard and confirm the records are
-   still present.
-5. Upload a resource, restart, and download it again to confirm the disk is
-   persistent.
-
-## Security notes
-
-- `SECRET_KEY` comes from Render and is not stored in the repository.
-- `SESSION_COOKIE_SECURE=1` requires HTTPS, which Render provides.
-- CSRF protection is enabled for every form and for the JSON chart-preference
-  request.
-- Keep the disk to a single gunicorn worker (`--workers 1`, multiple threads).
-  SQLite allows only one writer at a time; one worker avoids lock contention.
+- `SECRET_KEY` is generated by Render, not stored in Git.
+- `DATABASE_URL` is entered only in Render's environment settings.
+- `instance/`, `*.db`, `.env` and `.env.*` are ignored by Git.
+- Passwords are hashed by the app; plain-text passwords are never stored.
+- Session cookies use `HttpOnly`, `SameSite=Lax` and `Secure` in production.

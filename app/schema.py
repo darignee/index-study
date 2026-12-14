@@ -1,8 +1,9 @@
-"""Small schema upgrade helper for the existing SQLite database.
+"""Small schema upgrade helper for file-backed SQLite and Postgres.
 
 ``db.create_all()`` creates missing tables but never adds columns to a table that
 already exists, so new user preferences are added with ``ALTER TABLE``. Existing
-rows receive the SQL defaults and keep their data.
+rows receive the SQL defaults and keep their data. The column types below are
+portable across SQLite and Postgres.
 """
 
 from sqlalchemy import inspect, text
@@ -14,12 +15,12 @@ USER_COLUMNS = {
     "theme": "VARCHAR(32) NOT NULL DEFAULT 'mono'",
     "alarm_sound": "VARCHAR(32) NOT NULL DEFAULT 'chime'",
     "alarm_volume": "INTEGER NOT NULL DEFAULT 70",
-    "alarm_muted": "BOOLEAN NOT NULL DEFAULT 0",
+    "alarm_muted": "BOOLEAN NOT NULL DEFAULT FALSE",
     "ambient_sound": "VARCHAR(32) NOT NULL DEFAULT 'none'",
     "ambient_volume": "INTEGER NOT NULL DEFAULT 35",
     "bg_music": "VARCHAR(32) NOT NULL DEFAULT 'none'",
     "bg_music_volume": "INTEGER NOT NULL DEFAULT 40",
-    "bg_music_enabled": "BOOLEAN NOT NULL DEFAULT 0",
+    "bg_music_enabled": "BOOLEAN NOT NULL DEFAULT FALSE",
     "weekly_goal_hours": "FLOAT NOT NULL DEFAULT 10",
     "analytics_chart": "VARCHAR(16) NOT NULL DEFAULT 'bar'",
 }
@@ -29,11 +30,11 @@ TABLE_COLUMNS = {
     "quiz_attempts": {
         "duration_seconds": "INTEGER",
     },
-    "courses": {"deleted_at": "DATETIME"},
-    "class_schedules": {"deleted_at": "DATETIME"},
-    "flashcards": {"deleted_at": "DATETIME"},
-    "quizzes": {"deleted_at": "DATETIME"},
-    "course_resources": {"deleted_at": "DATETIME"},
+    "courses": {"deleted_at": "TIMESTAMP"},
+    "class_schedules": {"deleted_at": "TIMESTAMP"},
+    "flashcards": {"deleted_at": "TIMESTAMP"},
+    "quizzes": {"deleted_at": "TIMESTAMP"},
+    "course_resources": {"deleted_at": "TIMESTAMP"},
 }
 
 # Tables that belonged only to the removed Grade Calculator and Exam Practice

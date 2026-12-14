@@ -1,8 +1,11 @@
+# Render Blueprint for Index — FREE web service only.
+# The database is external (free Neon Postgres) because Render's free
+# Postgres expires after 30 days and the free web service has no disk.
 services:
   - type: web
     name: index-study
     runtime: python
-    plan: starter
+    plan: free
     region: oregon
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120
@@ -14,12 +17,6 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        value: sqlite:////var/data/studysync.db
-      - key: UPLOAD_FOLDER
-        value: /var/data/uploads
+        sync: false
       - key: SESSION_COOKIE_SECURE
         value: "1"
-    disk:
-      name: index-data
-      mountPath: /var/data
-      sizeGB: 1

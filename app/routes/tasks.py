@@ -12,6 +12,7 @@ from ..academics import (
     TASK_KIND_NAMES,
     assessment_state,
 )
+from ..clock import utcnow
 from ..extensions import db
 from ..models import Course, Subtask, Task
 from ..services import sort_tasks, trash_items
@@ -64,7 +65,7 @@ def _sync_completion(task: Task) -> None:
     task.completed = task.status == "completed"
     if task.completed:
         if task.completed_at is None:
-            task.completed_at = datetime.utcnow()
+            task.completed_at = utcnow()
     else:
         task.completed_at = None
 
@@ -325,7 +326,7 @@ def status(task_id):
 def delete(task_id):
     task = owned_task(task_id)
     if task.deleted_at is None:
-        task.deleted_at = datetime.utcnow()
+        task.deleted_at = utcnow()
         db.session.commit()
         flash("Task moved to Recently Deleted.", "info")
     return redirect(request.form.get("next") or url_for("tasks.index"))
@@ -375,7 +376,7 @@ def toggle_subtask(task_id, subtask_id):
         abort(404)
 
     subtask.completed = not subtask.completed
-    subtask.completed_at = datetime.utcnow() if subtask.completed else None
+    subtask.completed_at = utcnow() if subtask.completed else None
     db.session.commit()
     return redirect(_subtask_back(url_for("tasks.index")))
 

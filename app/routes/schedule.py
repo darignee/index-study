@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from ..clock import utcnow
 from ..extensions import db
 from ..models import ClassSchedule, Course
 from ..services import upcoming_classes
@@ -288,7 +289,7 @@ def edit(entry_id):
 @login_required
 def delete(entry_id):
     entry = owned_entry(entry_id)
-    entry.deleted_at = datetime.utcnow()
+    entry.deleted_at = utcnow()
     db.session.commit()
     flash("Class meeting moved to Recently Deleted.", "info")
     return redirect(url_for("schedule.index"))

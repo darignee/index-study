@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from ..clock import utcnow
 from ..extensions import db
 from ..models import Course, Flashcard, Quiz, QuizAttempt, QuizQuestion
 
@@ -169,7 +170,7 @@ def edit_card(card_id):
 def delete_card(card_id):
     card = owned_card(card_id)
     course_id = card.course_id
-    card.deleted_at = datetime.utcnow()
+    card.deleted_at = utcnow()
     db.session.commit()
     flash("Flashcard moved to Recently Deleted.", "info")
     return redirect(url_for("quizzes.flashcards", course_id=course_id))
@@ -294,7 +295,7 @@ def submit(quiz_id):
         total=len(quiz.questions),
         answers=answers,
         duration_seconds=_duration_seconds(),
-        completed_at=datetime.utcnow(),
+        completed_at=utcnow(),
     )
     db.session.add(attempt)
     db.session.commit()
@@ -305,7 +306,7 @@ def submit(quiz_id):
 @login_required
 def delete_quiz(quiz_id):
     quiz = owned_quiz(quiz_id)
-    quiz.deleted_at = datetime.utcnow()
+    quiz.deleted_at = utcnow()
     db.session.commit()
     flash("Quiz moved to Recently Deleted. Its results were kept.", "info")
     return redirect(url_for("quizzes.index"))

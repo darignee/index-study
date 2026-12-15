@@ -12,6 +12,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
+from ..clock import utcnow
 from ..extensions import db
 from ..models import Course, Note
 from ..rich_text import sanitize_note_html
@@ -232,7 +233,7 @@ def favorite(note_id):
 @login_required
 def delete(note_id):
     note = owned_note(note_id)
-    note.deleted_at = datetime.utcnow()
+    note.deleted_at = utcnow()
     db.session.commit()
     flash("Note moved to Recently Deleted. Its content was preserved.", "info")
     return redirect(url_for("notes.index"))

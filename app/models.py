@@ -1,8 +1,7 @@
-from datetime import datetime
-
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .clock import utcnow
 from .extensions import db
 
 
@@ -13,7 +12,7 @@ class User(UserMixin, db.Model):
     full_name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     # Identity
     nickname = db.Column(db.String(60))
@@ -75,7 +74,7 @@ class Course(db.Model):
     name = db.Column(db.String(120), nullable=False)
     code = db.Column(db.String(30), nullable=False)
     color = db.Column(db.String(16), nullable=False, default="#52525b")
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     deleted_at = db.Column(db.DateTime, index=True)
 
     owner = db.relationship("User", back_populates="courses")
@@ -112,7 +111,7 @@ class CourseResource(db.Model):
     link_url = db.Column(db.String(1000))
     file_name = db.Column(db.String(255))
     stored_name = db.Column(db.String(255))
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="resources")
@@ -131,7 +130,7 @@ class ClassSchedule(db.Model):
     end_time = db.Column(db.Time, nullable=False)
     instructor = db.Column(db.String(120))
     room = db.Column(db.String(120))
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="schedule_entries")
@@ -156,7 +155,7 @@ class Task(db.Model):
     completed = db.Column(db.Boolean, nullable=False, default=False)
     completed_at = db.Column(db.DateTime)
     deleted_at = db.Column(db.DateTime)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     course = db.relationship("Course")
     subtasks = db.relationship(
@@ -188,7 +187,7 @@ class StudySession(db.Model):
     course_id = db.Column(db.Integer, db.ForeignKey("courses.id"), index=True)
     duration_minutes = db.Column(db.Integer, nullable=False)
     started_at = db.Column(db.DateTime, nullable=False)
-    completed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    completed_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     source = db.Column(db.String(16), nullable=False, default="focus")
 
     course = db.relationship("Course")
@@ -203,7 +202,7 @@ class Flashcard(db.Model):
     )
     front = db.Column(db.Text, nullable=False)
     back = db.Column(db.Text, nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="flashcards")
@@ -217,7 +216,7 @@ class Quiz(db.Model):
         db.Integer, db.ForeignKey("courses.id"), nullable=False, index=True
     )
     title = db.Column(db.String(160), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     deleted_at = db.Column(db.DateTime, index=True)
 
     course = db.relationship("Course", back_populates="quizzes")
@@ -258,7 +257,7 @@ class QuizAttempt(db.Model):
     total = db.Column(db.Integer, nullable=False)
     answers = db.Column(db.JSON)
     duration_seconds = db.Column(db.Integer)
-    completed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    completed_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     quiz = db.relationship("Quiz", back_populates="attempts")
 
@@ -272,7 +271,7 @@ class Subtask(db.Model):
     completed = db.Column(db.Boolean, nullable=False, default=False)
     completed_at = db.Column(db.DateTime)
     position = db.Column(db.Integer, nullable=False, default=0)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     task = db.relationship("Task", back_populates="subtasks")
 
@@ -290,7 +289,7 @@ class CalendarEvent(db.Model):
     end_at = db.Column(db.DateTime)
     all_day = db.Column(db.Boolean, nullable=False, default=False)
     reminder_minutes = db.Column(db.Integer, nullable=False, default=0)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     course = db.relationship("Course")
 
@@ -306,9 +305,9 @@ class Note(db.Model):
     folder = db.Column(db.String(80))
     pinned = db.Column(db.Boolean, nullable=False, default=False)
     favorite = db.Column(db.Boolean, nullable=False, default=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=False, default=utcnow, onupdate=utcnow
     )
     deleted_at = db.Column(db.DateTime, index=True)
 
@@ -323,7 +322,7 @@ class FlashcardReview(db.Model):
     flashcard_id = db.Column(
         db.Integer, db.ForeignKey("flashcards.id"), nullable=False, index=True
     )
-    reviewed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    reviewed_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
 
     flashcard = db.relationship("Flashcard")
 
@@ -337,9 +336,9 @@ class StudyGoal(db.Model):
     kind = db.Column(db.String(24), nullable=False, default="study_minutes")
     target = db.Column(db.Float, nullable=False, default=60)
     task_id = db.Column(db.Integer, db.ForeignKey("tasks.id"), index=True)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     updated_at = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=False, default=utcnow, onupdate=utcnow
     )
 
     task = db.relationship("Task")

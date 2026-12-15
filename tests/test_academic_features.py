@@ -2,6 +2,7 @@ import unittest
 from datetime import date, datetime, time, timedelta
 
 from app import create_app
+from app.clock import utcnow
 from app.extensions import db
 from app.models import (
     CalendarEvent,
@@ -301,7 +302,7 @@ class AcademicFeaturesTestCase(unittest.TestCase):
             )
             db.session.flush()
             course = db.session.get(Course, course.id)
-            course.deleted_at = datetime.utcnow()
+            course.deleted_at = utcnow()
             db.session.commit()
             course_id = course.id
 

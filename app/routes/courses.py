@@ -14,6 +14,7 @@ from flask_login import current_user, login_required
 
 from ..academics import assessment_state, format_countdown
 from ..appearance import COURSE_COLOR_IDS
+from ..clock import utcnow
 from ..extensions import db
 from ..models import (
     Course,
@@ -192,7 +193,7 @@ def edit(course_id):
 @login_required
 def delete(course_id):
     course = owned_course(course_id)
-    course.deleted_at = datetime.utcnow()
+    course.deleted_at = utcnow()
     db.session.commit()
     flash(
         "Course moved to Recently Deleted. Its tasks, study history and materials were kept.",
@@ -258,7 +259,7 @@ def delete_resource(course_id, resource_id):
     ):
         abort(404)
 
-    resource.deleted_at = datetime.utcnow()
+    resource.deleted_at = utcnow()
     db.session.commit()
     flash("Resource moved to Recently Deleted.", "info")
     return redirect(url_for("courses.detail", course_id=course.id))

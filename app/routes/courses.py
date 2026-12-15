@@ -16,7 +16,6 @@ from ..academics import assessment_state, format_countdown
 from ..appearance import COURSE_COLOR_IDS
 from ..extensions import db
 from ..models import (
-    Assessment,
     Course,
     CourseResource,
     Note,
@@ -78,10 +77,11 @@ def index():
             "notes": Note.query.filter_by(
                 course_id=course.id, deleted_at=None
             ).count(),
-            "assessments": Assessment.query.filter(
-                Assessment.course_id == course.id,
-                Assessment.deleted_at.is_(None),
-                Assessment.status != "completed",
+            "assessments": Task.query.filter(
+                Task.course_id == course.id,
+                Task.deleted_at.is_(None),
+                Task.kind != "task",
+                Task.completed.is_(False),
             ).count(),
         }
 
@@ -144,15 +144,16 @@ def detail(course_id):
         .all()
     )
     assessments = (
-        Assessment.query.filter_by(
+        Task.query.filter_by(
             user_id=current_user.id, course_id=course.id, deleted_at=None
         )
-        .order_by(Assessment.due_at.is_(None), Assessment.due_at)
+        .filter(Task.kind != "task")
+        .order_by(Task.deadline.is_(None), Task.deadline)
         .all()
     )
     for assessment in assessments:
         assessment.state = assessment_state(assessment)
-        assessment.countdown = format_countdown(assessment.due_at)
+        assessment.countdown = format_countdown(assessment.deadline)
 
     return render_template(
         "sections/course_detail.html",

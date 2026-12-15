@@ -87,6 +87,25 @@ class AuthTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/auth/login", response.headers["Location"])
 
+    def test_logout_clears_remember_cookie(self):
+        self.register()
+        response = self.client.post(
+            "/auth/login",
+            data={
+                "email": "ada@example.com",
+                "password": "correct-horse",
+                "remember": "on",
+            },
+            follow_redirects=True,
+        )
+        self.assertIn(b"Dashboard", response.data)
+
+        self.client.post("/auth/logout", follow_redirects=True)
+
+        response = self.client.get("/dashboard")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/auth/login", response.headers["Location"])
+
     def test_dashboard_requires_login(self):
         response = self.client.get("/dashboard")
         self.assertEqual(response.status_code, 302)

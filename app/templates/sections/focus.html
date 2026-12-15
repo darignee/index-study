@@ -7,116 +7,119 @@
 <div class="focus-head">
   <div>
     <p class="eyebrow mb-2">Focus mode</p>
-    <h1 class="page-title">One thing at a time.</h1>
-    <p class="page-subtitle">Choose a task and course, then run the shared study timer. Your timer keeps running if you leave this page.</p>
+    <h1 class="page-title">Pomodoro focus.</h1>
+    <p class="page-subtitle">Focus without distractions, take short breaks, and reset after four sessions. Every duration is yours to adjust.</p>
   </div>
-  <a class="btn btn-outline-dark btn-sm" href="{{ url_for('timer.index') }}">
-    <i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Full timer
-  </a>
+  <div class="focus-head-stats">
+    <span class="focus-stat-pill">
+      <span>Today</span>
+      <strong id="todayStudy">{{ overview.today_label }}</strong>
+    </span>
+    <div class="streak-chip">
+      <i class="bi bi-fire fire-icon{% if overview.goal_reached %} is-lit{% endif %}"
+         id="fireIcon" title="Lights up after one hour of study" aria-hidden="true"></i>
+      <span><strong id="currentStreak">{{ overview.current_streak }}</strong>
+        <span id="streakChipWord">day{{ '' if overview.current_streak == 1 else 's' }}</span> streak</span>
+    </div>
+  </div>
 </div>
 
-<div class="row g-4">
-  <div class="col-12 col-xl-7">
-    <div class="card focus-card">
-      <div class="card-body p-4 p-lg-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <span class="timer-phase" id="timerPhase">Study session</span>
-          <span class="timer-status" id="timerStatus">Ready</span>
+<div class="pomodoro-shell">
+  <section class="pomodoro-stage" id="focusStage" data-phase="focus" aria-label="Pomodoro timer">
+    <div class="pomodoro-topline">
+      <span class="pomodoro-phase" id="timerPhase">Focus session</span>
+      <span class="pomodoro-status" id="timerStatus">Ready</span>
+    </div>
+    <p class="pomodoro-description" id="phaseDescription">Work or study without distractions.</p>
+
+    <div class="pomodoro-context" id="focusContext" hidden>
+      <span class="pomodoro-context-item">
+        <i class="bi bi-check2-square" aria-hidden="true"></i>
+        <span id="focusContextTask">No specific task</span>
+      </span>
+      <span class="pomodoro-context-item">
+        <i class="bi bi-journal-bookmark" aria-hidden="true"></i>
+        <span id="focusContextCourse">No course</span>
+      </span>
+    </div>
+
+    <div class="pomodoro-display" id="timerDisplay" role="timer" aria-live="off">25:00</div>
+
+    <div class="pomodoro-dots" id="cycleDots" aria-hidden="true"></div>
+    <p class="pomodoro-cycle-label" id="cycleLabel">Focus session 1 of 4 before a long break</p>
+
+    <div class="pomodoro-progress" aria-hidden="true">
+      <div class="pomodoro-progress-bar" id="timerProgressBar"></div>
+    </div>
+
+    <div class="pomodoro-controls">
+      <button class="pomodoro-start" id="timerStart" type="button">Start</button>
+      <button class="pomodoro-reset" id="timerReset" type="button" hidden>Reset session</button>
+    </div>
+  </section>
+</div>
+
+<div class="row g-4 mt-1 focus-collapsible" id="focusSetupRow">
+  <div class="col-12 col-lg-7">
+    <div class="card panel h-100">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Session setup</h2>
+          <span class="panel-hint">Changes apply to the timer</span>
         </div>
 
-        <div class="timer-display" id="timerDisplay" role="timer" aria-live="off">25:00</div>
-        <div class="timer-progress" aria-hidden="true">
-          <div class="timer-progress-bar" id="timerProgressBar"></div>
-        </div>
-
-        <div class="preset-row mt-3" role="group" aria-label="Quick durations">
-          {% for minutes in [15, 25, 45, 60] %}
-            <button class="preset-chip" type="button" data-focus-preset="{{ minutes }}">{{ minutes }} min</button>
-          {% endfor %}
-        </div>
-
-        <div class="row g-3 mt-2">
-          <div class="col-12 col-lg-6">
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
             <label class="form-label" for="focusTask">Focus on a task</label>
             <select class="form-select" id="focusTask">
               <option value="">No specific task</option>
               {% for task in tasks %}
-                <option value="{{ task.id }}" data-course="{{ task.course_id or '' }}">
+                <option value="{{ task.id }}" data-course="{{ task.course_id or '' }}"
+                        data-title="{{ task.title }}">
                   {{ task.title }}{% if task.course %} · {{ task.course.code }}{% endif %}
                 </option>
               {% endfor %}
             </select>
           </div>
-          <div class="col-12 col-lg-6">
-            <label class="form-label" for="timerCourse">Course for this session</label>
-            <select class="form-select" id="timerCourse">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="focusCourse">Course for this session</label>
+            <select class="form-select" id="focusCourse">
               <option value="">No course</option>
               {% for course in courses %}
-                <option value="{{ course.id }}">{{ course.code }} · {{ course.name }}</option>
+                <option value="{{ course.id }}" data-code="{{ course.code }}">
+                  {{ course.code }} · {{ course.name }}
+                </option>
               {% endfor %}
             </select>
           </div>
-          <div class="col-6">
-            <label class="form-label" for="studyMinutes">Study (min)</label>
-            <input class="form-control" id="studyMinutes" type="number" min="1" max="180" value="25">
+
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="focusMinutes">Focus (min)</label>
+            <input class="form-control" id="focusMinutes" type="number"
+                   min="1" max="180" value="25" inputmode="numeric">
           </div>
-          <div class="col-6">
-            <label class="form-label" for="breakMinutes">Break (min)</label>
-            <input class="form-control" id="breakMinutes" type="number" min="0" max="60" value="5">
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="shortBreakMinutes">Short break (min)</label>
+            <input class="form-control" id="shortBreakMinutes" type="number"
+                   min="1" max="60" value="5" inputmode="numeric">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="longBreakMinutes">Long break (min)</label>
+            <input class="form-control" id="longBreakMinutes" type="number"
+                   min="1" max="120" value="15" inputmode="numeric">
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="sessionsBeforeLong">Sessions before long break</label>
+            <input class="form-control" id="sessionsBeforeLong" type="number"
+                   min="1" max="12" value="4" inputmode="numeric">
           </div>
         </div>
-
-        <div class="form-check mt-3">
-          <input class="form-check-input" type="checkbox" id="ambientEnable"
-                 {% if current_user.ambient_sound != 'none' %}checked{% endif %}>
-          <label class="form-check-label" for="ambientEnable">
-            Play background sound during the session
-          </label>
-        </div>
-
-        <div class="timer-actions mt-4">
-          <button class="btn btn-primary px-4 py-2" id="timerStart" type="button">
-            <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Start
-          </button>
-          <button class="btn btn-outline-dark px-4 py-2" id="timerReset" type="button">
-            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset
-          </button>
-          <a class="btn btn-outline-dark px-4 py-2" href="{{ url_for('main.dashboard') }}">
-            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Exit focus
-          </a>
-        </div>
-
-        <p class="timer-note">
-          Only completed study blocks are recorded. Pausing or leaving Focus Mode never saves
-          an incomplete session, and the timer continues in the background.
-        </p>
       </div>
     </div>
   </div>
 
-  <div class="col-12 col-xl-5">
-    <div class="card panel mb-4">
-      <div class="card-body p-4">
-        <div class="panel-head">
-          <h2 class="panel-title">Today</h2>
-          <a class="panel-link" href="{{ url_for('goals.index') }}">Goals</a>
-        </div>
-        <div class="row g-3">
-          <div class="col-6">
-            <p class="stat-label">Studied</p>
-            <p class="stat-value" id="todayStudy">{{ overview.today_label }}</p>
-            <p class="stat-note">{{ overview.goal_percent }}% of the 1h goal</p>
-          </div>
-          <div class="col-6">
-            <p class="stat-label">Streak</p>
-            <p class="stat-value"><span id="currentStreak">{{ overview.current_streak }}</span> <span id="streakChipWord">day{{ '' if overview.current_streak == 1 else 's' }}</span></p>
-            <p class="stat-note">Keep it going</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card panel">
+  <div class="col-12 col-lg-5">
+    <div class="card panel h-100">
       <div class="card-body p-4">
         <div class="panel-head">
           <h2 class="panel-title">Open tasks</h2>
@@ -146,6 +149,112 @@
           </ul>
         {% else %}
           <p class="empty-inline mb-0">No open tasks. Add one in <a href="{{ url_for('tasks.index') }}">Tasks</a>.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1 focus-collapsible">
+  <div class="col-12 col-lg-7">
+    <div class="card panel h-100" id="audio">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Alarm</h2>
+          <span class="panel-hint">Saved to your account</span>
+        </div>
+
+        <form method="post" action="{{ url_for('settings.audio') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('focus.index') }}">
+
+          <div class="mb-3">
+            <label class="form-label" for="alarmSound">Alarm sound</label>
+            <div class="input-group">
+              <select class="form-select" id="alarmSound" name="alarm_sound">
+                {% for alarm in ALARMS %}
+                  <option value="{{ alarm.id }}" {% if current_user.alarm_sound == alarm.id %}selected{% endif %}>
+                    {{ alarm.name }} — {{ alarm.note }}
+                  </option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-outline-dark" type="button" id="previewAlarm">Preview</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between">
+              <label class="form-label" for="alarmVolume">Alarm volume</label>
+              <span class="range-value" id="alarmVolumeOut">{{ current_user.alarm_volume }}%</span>
+            </div>
+            <input class="form-range" type="range" id="alarmVolume" name="alarm_volume"
+                   min="0" max="100" step="5" value="{{ current_user.alarm_volume }}">
+          </div>
+
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="alarmMuted" name="alarm_muted"
+                   {% if current_user.alarm_muted %}checked{% endif %}>
+            <label class="form-check-label" for="alarmMuted">Mute the alarm</label>
+          </div>
+
+          <button class="btn btn-primary w-100" type="submit">Save preferences</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card panel mb-4">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Log study time manually</h2>
+        </div>
+        <form method="post" action="{{ url_for('focus.manual') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-2">
+            <div class="col-5">
+              <label class="form-label" for="manualMinutes">Minutes</label>
+              <input class="form-control" id="manualMinutes" type="number"
+                     name="duration_minutes" min="1" max="1440" required>
+            </div>
+            <div class="col-7">
+              <label class="form-label" for="manualCourse">Course</label>
+              <select class="form-select" id="manualCourse" name="course_id">
+                <option value="">No course</option>
+                {% for course in courses %}
+                  <option value="{{ course.id }}">{{ course.code }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-outline-dark btn-sm mt-3" type="submit">Log time</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="card-body p-4">
+        <div class="panel-head">
+          <h2 class="panel-title">Recent sessions</h2>
+          <a class="panel-link" href="{{ url_for('analytics.index') }}">Analytics</a>
+        </div>
+        {% if sessions %}
+          <ul class="plain-list">
+            {% for session in sessions %}
+              <li class="plain-row">
+                <div class="plain-body">
+                  <p class="plain-title">
+                    {{ format_minutes(session.duration_minutes) }}
+                    {% if session.course and not session.course.deleted_at %} · {{ session.course.code }}{% endif %}
+                  </p>
+                  <p class="plain-meta">{{ session.completed_at.strftime('%b %d · %H:%M') }}</p>
+                </div>
+                <span class="plain-side">{{ session.source }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty-inline mb-0">No completed sessions yet. Start a focus session above.</p>
         {% endif %}
       </div>
     </div>

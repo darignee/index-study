@@ -1,13 +1,13 @@
 {% extends "app.html" %}
 {% import "_macros.html" as ui with context %}
 
-{% block title %}Tasks &middot; Index{% endblock %}
+{% block title %}Tasks &amp; Requirements &middot; Index{% endblock %}
 
 {% block page %}
 <div class="page-head">
   <div class="page-head-text">
-    <h1 class="page-title">Tasks</h1>
-    <p class="page-subtitle">Assignments, deadlines and priorities across your courses.</p>
+    <h1 class="page-title">Tasks &amp; Requirements</h1>
+    <p class="page-subtitle">One list for to-dos, assignments and exams: deadlines, priorities and status.</p>
   </div>
   <div class="d-flex gap-2">
     <a class="btn btn-outline-dark btn-sm" href="{{ url_for('trash.index') }}">
@@ -15,7 +15,7 @@
     </a>
     <button class="btn btn-primary btn-sm" data-bs-toggle="collapse"
             data-bs-target="#addTask" aria-expanded="false" aria-controls="addTask">
-      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add task
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add item
     </button>
   </div>
 </div>
@@ -23,14 +23,23 @@
 <div class="collapse mb-4" id="addTask">
   <div class="card">
     <div class="card-body p-4">
-      <h2 class="panel-title mb-3">New task</h2>
+      <h2 class="panel-title mb-3">New task or requirement</h2>
       <form method="post" action="{{ url_for('tasks.create') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="scope" value="{{ scope }}">
         <div class="row g-3">
           <div class="col-12 col-lg-6">
             <label class="form-label" for="task-title">Title</label>
             <input class="form-control" id="task-title" name="title"
                    placeholder="Finish problem set 4" maxlength="200" required>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="task-kind">Type</label>
+            <select class="form-select" id="task-kind" name="kind">
+              {% for item in kinds %}
+                <option value="{{ item.id }}">{{ item.name }}</option>
+              {% endfor %}
+            </select>
           </div>
           <div class="col-6 col-lg-3">
             <label class="form-label" for="task-course">Course</label>
@@ -52,17 +61,43 @@
               <option value="low">Low — green</option>
             </select>
           </div>
-          <div class="col-12 col-lg-4">
-            <label class="form-label" for="task-deadline">Deadline</label>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="task-deadline">Deadline / due date</label>
             <input class="form-control" id="task-deadline" type="datetime-local" name="deadline">
           </div>
-          <div class="col-12 col-lg-8">
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="task-status">Status</label>
+            <select class="form-select" id="task-status" name="status">
+              {% for item in statuses %}
+                <option value="{{ item.id }}">{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-lg-3">
+            <label class="form-label" for="task-reminder">Reminder</label>
+            <select class="form-select" id="task-reminder" name="reminder_minutes">
+              <option value="0">None</option>
+              <option value="60">1 hour before</option>
+              <option value="1440">1 day before</option>
+              <option value="10080">1 week before</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-6">
+            <label class="form-label" for="task-link">Link</label>
+            <input class="form-control" id="task-link" name="link_url" maxlength="1000"
+                   placeholder="https://…">
+          </div>
+          <div class="col-12 col-lg-6">
             <label class="form-label" for="task-description">Description</label>
             <input class="form-control" id="task-description" name="description"
-                   placeholder="Optional details" maxlength="5000">
+                   placeholder="Optional details" maxlength="8000">
           </div>
         </div>
-        <button class="btn btn-primary mt-4" type="submit">Add task</button>
+        <p class="form-text mt-3">
+          A task and an assignment are the same record: the type only changes the label,
+          and every item can carry a deadline, priority and status.
+        </p>
+        <button class="btn btn-primary mt-2" type="submit">Add item</button>
       </form>
     </div>
   </div>
@@ -70,24 +105,47 @@
 
 <div class="card panel mb-4">
   <div class="card-body p-4">
-    <div class="panel-head">
-      <h2 class="panel-title">View</h2>
-      <form method="get" class="d-flex gap-2 align-items-center">
-        <label class="form-label mb-0" for="filter-course">Course</label>
-        <select class="form-select form-select-sm" id="filter-course" name="course_id"
-                onchange="this.form.submit()">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
+      <div class="scope-tabs" role="tablist" aria-label="Filter tasks">
+        {% for key, label in [('upcoming', 'Upcoming'), ('overdue', 'Overdue'), ('completed', 'Completed'), ('all', 'All')] %}
+          <a class="scope-tab{% if scope == key %} is-active{% endif %}"
+             href="{{ url_for('tasks.index', scope=key, sort=sort, q=search or None, kind=kind or None, course_id=selected_course.id if selected_course else None) }}">
+            {{ label }} <span class="scope-count">{{ counts[key] }}</span>
+          </a>
+        {% endfor %}
+      </div>
+
+      <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <input class="form-control form-control-sm" type="search" name="q"
+               value="{{ search }}" placeholder="Search tasks" aria-label="Search tasks">
+        <select class="form-select form-select-sm" name="kind" aria-label="Type filter">
+          <option value="">All types</option>
+          {% for item in kinds %}
+            <option value="{{ item.id }}" {% if kind == item.id %}selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+        <select class="form-select form-select-sm" name="course_id" aria-label="Course filter">
           <option value="">All courses</option>
           {% for course in courses %}
             <option value="{{ course.id }}"
                     {% if selected_course and selected_course.id == course.id %}selected{% endif %}>
-              {{ course.code }} · {{ course.name }}
+              {{ course.code }}
             </option>
           {% endfor %}
         </select>
+        <select class="form-select form-select-sm" name="sort" aria-label="Sort tasks">
+          <option value="deadline" {% if sort == 'deadline' %}selected{% endif %}>Deadline</option>
+          <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Priority</option>
+          <option value="course" {% if sort == 'course' %}selected{% endif %}>Course</option>
+          <option value="kind" {% if sort == 'kind' %}selected{% endif %}>Type</option>
+        </select>
+        <button class="btn btn-outline-dark btn-sm" type="submit">Apply</button>
       </form>
     </div>
     <p class="empty-inline mb-0">
-      Sorted by priority first, then nearest deadline. High-priority tasks stay pinned on top.
+      Sorted by priority first, then nearest deadline. High-priority items stay pinned on top.
+      The completed checkbox and the status menu always agree.
     </p>
   </div>
 </div>
@@ -98,7 +156,7 @@
       <h2 class="section-title" id="pinned-heading">
         <i class="bi bi-pin-angle me-1" aria-hidden="true"></i>Pinned — high priority
       </h2>
-      <span class="panel-hint">{{ pinned|length }} task{{ '' if pinned|length == 1 else 's' }}</span>
+      <span class="panel-hint">{{ pinned|length }} item{{ '' if pinned|length == 1 else 's' }}</span>
     </div>
     <div class="card">
       <ul class="task-list">
@@ -112,8 +170,8 @@
 
 <section class="mb-4" aria-labelledby="open-heading">
   <div class="section-heading">
-    <h2 class="section-title" id="open-heading">Pending</h2>
-    <span class="panel-hint">{{ others|length }} task{{ '' if others|length == 1 else 's' }}</span>
+    <h2 class="section-title" id="open-heading">Open</h2>
+    <span class="panel-hint">{{ others|length }} item{{ '' if others|length == 1 else 's' }}</span>
   </div>
   {% if others %}
     <div class="card">
@@ -128,8 +186,8 @@
       <div class="card-body p-0">
         {{ ui.empty_state(
           "bi-check2-square",
-          "Nothing pending",
-          "Add a task or choose a different course filter."
+          "Nothing open here",
+          "Add a task or requirement, or change the filters."
         ) }}
       </div>
     </div>
@@ -139,7 +197,7 @@
 <section aria-labelledby="done-heading">
   <div class="section-heading">
     <h2 class="section-title" id="done-heading">Completed</h2>
-    <span class="panel-hint">{{ completed|length }} task{{ '' if completed|length == 1 else 's' }}</span>
+    <span class="panel-hint">{{ completed|length }} item{{ '' if completed|length == 1 else 's' }}</span>
   </div>
   {% if completed %}
     <div class="card">
@@ -151,7 +209,7 @@
       </ul>
     </div>
   {% else %}
-    <p class="empty-inline">No completed tasks yet. Check one off to see it here.</p>
+    <p class="empty-inline">Nothing completed yet. Check an item off to see it here.</p>
   {% endif %}
 </section>
 {% endblock %}

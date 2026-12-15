@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+
+{% block title %}{{ code }} &middot; Index{% endblock %}
+{% block body_class %}landing-body{% endblock %}
+
+{% block content %}
+<header class="landing-nav">
+  <div class="container d-flex align-items-center justify-content-between">
+    {{ ui.brand(url_for('main.index')) }}
+    <nav class="d-flex align-items-center gap-2 gap-sm-3" aria-label="Account">
+      {% if current_user.is_authenticated %}
+        <a class="nav-quiet" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+      {% else %}
+        <a class="nav-quiet" href="{{ url_for('auth.login') }}">Log in</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main class="landing-main">
+  <section class="landing-hero container">
+    <div class="hero-inner">
+      <p class="eyebrow">Error {{ code }}</p>
+      <h1 class="hero-title">{{ title }}</h1>
+      <p class="hero-sub">{{ message }}</p>
+      <div class="hero-actions">
+        {% if current_user.is_authenticated %}
+          <a class="btn btn-primary px-4 py-2" href="{{ url_for('main.dashboard') }}">
+            Back to dashboard
+          </a>
+        {% else %}
+          <a class="btn btn-primary px-4 py-2" href="{{ url_for('main.index') }}">
+            Back to home
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

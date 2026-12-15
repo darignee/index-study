@@ -1,7 +1,7 @@
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from ..appearance import ALARM_IDS, AMBIENT_IDS, CHART_IDS, MUSIC_IDS, THEME_IDS
+from ..appearance import ALARM_IDS, CHART_IDS, THEME_IDS
 from ..extensions import db
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
@@ -53,46 +53,18 @@ def profile():
 @login_required
 def audio():
     alarm = request.form.get("alarm_sound", "chime")
-    ambient = request.form.get("ambient_sound", "none")
-
     if alarm in ALARM_IDS:
         current_user.alarm_sound = alarm
-    if ambient in AMBIENT_IDS:
-        current_user.ambient_sound = ambient
 
     try:
         current_user.alarm_volume = max(0, min(100, int(request.form.get("alarm_volume", 70))))
-        current_user.ambient_volume = max(0, min(100, int(request.form.get("ambient_volume", 35))))
     except (TypeError, ValueError):
         pass
 
     current_user.alarm_muted = request.form.get("alarm_muted") == "on"
     db.session.commit()
     flash("Audio preferences saved.", "success")
-    return _back("timer.index")
-
-
-@settings_bp.route("/music", methods=["POST"])
-@login_required
-def music():
-    music_id = request.form.get("bg_music", "none")
-    if music_id in MUSIC_IDS:
-        current_user.bg_music = music_id
-    else:
-        flash("That background music option is not available.", "danger")
-        return _back("timer.index")
-
-    try:
-        current_user.bg_music_volume = max(
-            0, min(100, int(request.form.get("bg_music_volume", 40)))
-        )
-    except (TypeError, ValueError):
-        pass
-
-    current_user.bg_music_enabled = request.form.get("bg_music_enabled") == "on"
-    db.session.commit()
-    flash("Background music preferences saved.", "success")
-    return _back("timer.index")
+    return _back("focus.index")
 
 
 @settings_bp.route("/goal", methods=["POST"])

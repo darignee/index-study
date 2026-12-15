@@ -23,6 +23,16 @@ ALLOWED_CLASSES = {
 
 
 class _NoteSanitizer(HTMLParser):
+    """Rebuild note HTML using only allowed tags and attributes.
+
+    Data structure: ``self._open`` is a stack of the tags opened but not yet
+    closed. The most recent tag must be the first one closed, which is exactly
+    what a stack gives us, and it is what makes the output valid nested HTML.
+
+    Complexity: every character is read once, so O(n) time for n characters of
+    input. The stack holds at most the current nesting depth, so memory is O(d).
+    """
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []

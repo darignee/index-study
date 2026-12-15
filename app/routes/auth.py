@@ -97,6 +97,11 @@ def login():
 @login_required
 def logout():
     logout_user()
+    # logout_user() flags a persistent remember cookie for removal in the
+    # session; keep that marker while wiping everything else.
+    remember_marker = session.get("_remember")
     session.clear()
+    if remember_marker:
+        session["_remember"] = remember_marker
     flash("You have been logged out.", "info")
     return redirect(url_for("main.index"))

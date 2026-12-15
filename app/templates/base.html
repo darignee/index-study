@@ -34,11 +34,6 @@
       data-alarm-sound="{{ current_user.alarm_sound }}"
       data-alarm-volume="{{ current_user.alarm_volume }}"
       data-alarm-muted="{{ '1' if current_user.alarm_muted else '0' }}"
-      data-ambient-sound="{{ current_user.ambient_sound }}"
-      data-ambient-volume="{{ current_user.ambient_volume }}"
-      data-bg-music="{{ current_user.bg_music }}"
-      data-bg-music-volume="{{ current_user.bg_music_volume }}"
-      data-bg-music-enabled="{{ '1' if current_user.bg_music_enabled else '0' }}"
       {% endif %}>
   {% block content %}{% endblock %}
 
@@ -85,7 +80,6 @@
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   {% if current_user.is_authenticated %}
     <script src="{{ url_for('static', filename='js/audio.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/timer.js') }}"></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

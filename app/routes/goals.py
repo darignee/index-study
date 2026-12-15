@@ -10,7 +10,7 @@ from ..academics import (
     goal_summary,
 )
 from ..extensions import db
-from ..models import Assessment, StudyGoal
+from ..models import StudyGoal, Task
 
 goals_bp = Blueprint("goals", __name__, url_prefix="/goals")
 
@@ -38,8 +38,9 @@ def index():
     history = goal_history(current_user.id, days=7, end_day=anchor)
 
     assessments = (
-        Assessment.query.filter_by(user_id=current_user.id, deleted_at=None)
-        .order_by(Assessment.due_at.is_(None), Assessment.due_at.asc())
+        Task.query.filter_by(user_id=current_user.id, deleted_at=None)
+        .filter(Task.kind != "task")
+        .order_by(Task.deadline.is_(None), Task.deadline.asc())
         .all()
     )
 
@@ -73,14 +74,15 @@ def create():
         flash("Enter a positive target for this goal.", "danger")
         return redirect(url_for("goals.index", date=goal_date.isoformat()))
 
-    assessment_id = request.form.get("assessment_id", type=int)
-    assessment = None
-    if kind == "assessment" and assessment_id:
-        assessment = db.session.get(Assessment, assessment_id)
+    task_id = request.form.get("task_id", type=int)
+    requirement = None
+    if kind == "assessment" and task_id:
+        requirement = db.session.get(Task, task_id)
         if (
-            assessment is None
-            or assessment.user_id != current_user.id
-            or assessment.deleted_at is not None
+            requirement is None
+            or requirement.user_id != current_user.id
+            or requirement.deleted_at is not None
+            or requirement.kind == "task"
         ):
             flash("That academic requirement is not available.", "danger")
             return redirect(url_for("goals.index", date=goal_date.isoformat()))
@@ -89,7 +91,7 @@ def create():
         user_id=current_user.id,
         goal_date=goal_date,
         kind=kind,
-        assessment_id=assessment.id if assessment else None,
+        task_id=requirement.id if requirement else None,
     ).first()
     if existing:
         existing.target = target
@@ -101,7 +103,7 @@ def create():
                 goal_date=goal_date,
                 kind=kind,
                 target=target,
-                assessment_id=assessment.id if assessment else None,
+                task_id=requirement.id if requirement else None,
             )
         )
         flash("Daily goal added.", "success")

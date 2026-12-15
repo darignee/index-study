@@ -1,13 +1,14 @@
 # Index
 
 An academic workspace for students, built with Flask, SQLite and SQLAlchemy. Courses,
-schedules, tasks, a study timer, flashcards and quizzes, a calendar, assignments and
-exams, notes, daily study goals, focus mode and weekly analytics live in one interface. See [`PROJECT_SPEC.md`](PROJECT_SPEC.md) for the
-feature list, DSA mapping and business rules.
+class schedules, one merged Tasks list for to-dos, assignments and exams, notes,
+flashcards and quizzes, a Pomodoro Focus Mode, a calendar, daily study goals, weekly
+analytics and Recently Deleted live in one interface. Project documentation, diagrams and
+defense materials are kept in the local `docs/` folder.
 
-**Current state:** complete. Accounts, the seven navigation groups, the global study
-timer, themes, synthesized alarm/ambient/background-music audio, the public landing page
-and all academic planning tools are implemented and covered by the test suite.
+**Current state:** complete. Accounts, the top navigation and Study Tools / Progress
+menus, themes, the alarm sound engine, the public landing page and all academic
+planning tools are implemented and covered by the 46-test suite.
 
 ---
 
@@ -27,6 +28,23 @@ Dependencies are installed, so you can run the app directly:
 
 `uv` lives at `~/.local/bin/uv`; add `~/.local/bin` to your `PATH` if you want the
 `uv` and `uvx` commands available in new shells.
+
+## Sample data
+
+A new database starts empty. To add a demo account with courses, tasks, a schedule,
+study sessions, flashcards, a quiz, notes, a daily goal and a calendar event:
+
+```bash
+./venv/bin/python seed.py
+```
+
+That creates `demo@index.local` with the password `index1234`. Run it again with
+`--reset` to rebuild only the demo account's records; other accounts are never
+touched.
+
+```bash
+./venv/bin/python seed.py --reset
+```
 
 ## Setup from scratch (another machine)
 
@@ -51,8 +69,10 @@ rebrand. Delete it to reset all data.
 ## Tests
 
 ```bash
-./venv/bin/python -m unittest discover -s tests -v
+PYTHONPATH=. ./venv/bin/pytest -q tests
 ```
+
+Expected: `46 passed`.
 
 ## Configuration
 
@@ -69,69 +89,83 @@ run.py                    Development entry point
 app/
   __init__.py             App factory, blueprint registration, context globals
   extensions.py           SQLAlchemy and Flask-Login instances
-  models.py               Users, courses, schedule, tasks, sessions, quizzes,
-                          calendar events, assessments, notes and goals
+  models.py               15 tables: users, courses, resources, schedule, merged
+                          tasks, sessions, flashcards, quizzes, subtasks, events,
+                          notes, reviews and goals
   schema.py               Additive SQLite column upgrades
   services.py             Streaks, analytics, upcoming classes, task ordering, trash
-  academics.py            Academic counts, countdowns and goal progress
+  academics.py            Task kinds/statuses, requirement counts, goal progress
   rich_text.py            Allow-list sanitizer for the notes editor
-  appearance.py           Theme, alarm, ambient, music and course-color constants
+  appearance.py           Theme, alarm and course-color constants
   security.py             Session-based CSRF tokens
   routes/
     auth.py               Register, login, logout
-    main.py               Landing page, dashboard
-    settings.py           Theme, nickname, audio/music and weekly-goal preferences
+    main.py               Landing page, dashboard, health check
+    settings.py           Theme, nickname, alarm and weekly-goal preferences
     courses.py            Courses, resources and file uploads
     schedule.py           Weekly timetable and multi-day meeting creation
-    tasks.py              Tasks, subtasks, soft delete, restore and purge
+    tasks.py              Merged tasks/assignments/exams, subtasks, search, soft delete
     calendar.py           Month/week/day calendar and personal events
-    assignments.py        Assignments, exams and linked tasks
-    notes.py              Notes, search, autosave and Recently Deleted
+    notes.py              Notes, search, autosave, favorites and Recently Deleted
     goals.py              Daily study goals and history
-    focus.py              Distraction-free focus workspace
-    timer.py              Timer page and session-completion API
+    focus.py              Pomodoro Focus Mode page, session save and manual log
     flashcards.py         Flashcards, quizzes, attempts and history
     analytics.py          Weekly statistics, goals and chart selection
+    trash.py              Recently Deleted restore, purge and clear
   templates/
-    base.html             Document shell, theme attribute, audio config
+    base.html             Document shell, theme attribute, alarm config
     _macros.html          Brand, flashes, priority and course helpers
-    app.html              Top-nav shell, profile menu, global timer widget
+    app.html              Top-nav shell and profile menu
     auth/                 Login and registration
     main/                 Landing page and dashboard
     sections/             One template per section
   static/
     css/style.css         Design system and theme variables
-    css/features.css      Calendar, notes, focus and goal styles
+    css/features.css      Focus/Pomodoro, calendar, notes and goal styles
     js/app.js             Forms, flashcards, review tracking, quiz builder
-    js/timer.js           Global timer, alarm sequencing, session saving
-    js/audio.js           Synthesized alarm, ambient and background music
+    js/focus.js           Pomodoro engine, cycle, context, session saving, alarm UI
+    js/audio.js           Synthesized alarm sound only
     js/notes.js           Notes toolbar and autosave
-    js/focus.js           Focus task, course and duration helpers
-    img/logo.svg          Compass-and-needle "Index" mark
+    js/analytics.js       Weekly analytics charts
+    img/logo.png          Index logo
 tests/
   test_auth.py            Registration, login, logout, protected routes
-  test_sections.py        Every section route and navigation state
-  test_features.py        CRUD, soft delete, timer, quizzes, preferences, analytics
+  test_sections.py        Every section route, Focus-only nav and rendering checks
+  test_features.py        CRUD, soft delete, quizzes, preferences, analytics
   test_academic_features.py
-                          Calendar, subtasks, notes and goals
+                          Calendar, subtasks, notes, goals and merged tasks
+  test_errors.py          Styled error pages, CSRF and seed idempotency
+docs/                     Documentation, defense guides, diagrams and deliverables
 ```
 
 ## Sections
 
 | Group | URL | Purpose |
 |---|---|---|
-| Dashboard | `/dashboard` | Greeting, classes, pending work, deadlines and daily goals |
+| Dashboard | `/dashboard` | Greeting, classes, pending work, deadlines, goals and the Focus Mode CTA |
 | Courses | `/courses/` | Courses, resources, and centralised course pages |
 | Calendar | `/calendar/` | Month, week and day views with classes and deadlines |
 | Schedule | `/schedule/` | Multi-day timetable and class details |
-| Tasks | `/tasks/` | Priorities, subtasks, completion and Recently Deleted |
-| Study Tools | `/assignments/` | Assignments and exams, notes, timer, quizzes and focus |
-| Progress | `/goals/` | Study goals and analytics |
+| Tasks | `/tasks/` | One list for to-dos, assignments, quizzes, exams, projects and more |
+| Study Tools | `/notes/`, `/quizzes/`, `/focus/` | Notes, flashcards/quizzes and Pomodoro Focus Mode |
+| Progress | `/goals/`, `/analytics/` | Daily study goals and weekly analytics |
 
-Study Tools contains Assignments & Exams, Notes, Timer, Quizzes and Focus
-Mode. Progress contains Study Goals and Analytics. Every section is
+Recently Deleted and Profile settings are in the profile menu. Every section is
 reachable from the top navigation in any order; there is no sequential or stage-based
 flow. Section URLs end in a trailing slash.
+
+## Focus Mode
+
+Focus Mode is the Pomodoro timer, opened from the dashboard's main button or Study
+Tools. Before starting you can set focus minutes (default 25), short break (default 5),
+long break (default 15) and how many focus sessions run before a long break (default
+4), then pick a task and/or course. The timer moves through focus → short break, and
+after the configured number of focus blocks a long break, then repeats. Only completed
+focus sessions are saved (to `/focus/complete`); breaks are never saved. A manual log
+lets you record study minutes by hand.
+
+There is no separate Timer page and no background music or background sound. The only
+audio feature is the alarm, which plays when a focus session completes.
 
 ## Themes and audio
 
@@ -139,10 +173,8 @@ flow. Section URLs end in a trailing slash.
   variables on `html[data-theme]`. The profile menu switches them and the choice is
   stored per account.
 - Courses use eight fixed accent colors.
-- Alarm and ambient sounds are synthesized with the Web Audio API, so no media files
-  ship with the app. Volumes, mute and sound choice persist per account.
-- Ambient sound continues across section navigation while a timer runs. When a session
-  ends, ambient sound stops before the alarm begins and never overlaps it.
+- The alarm is synthesized with the Web Audio API, so no media files ship with the app.
+  The alarm choice, volume, mute flag and selected task/course persist per account.
 
 ## Design system
 
@@ -157,3 +189,4 @@ flow. Section URLs end in a trailing slash.
 - Every POST form carries a per-session CSRF token compared in constant time.
 - `?next=` redirects are restricted to relative paths.
 - Session cookies are `HttpOnly` and `SameSite=Lax`.
+- Logout clears the remember-me cookie as well as the session.

@@ -25,11 +25,6 @@ class User(UserMixin, db.Model):
     alarm_sound = db.Column(db.String(32), nullable=False, default="chime")
     alarm_volume = db.Column(db.Integer, nullable=False, default=70)
     alarm_muted = db.Column(db.Boolean, nullable=False, default=False)
-    ambient_sound = db.Column(db.String(32), nullable=False, default="none")
-    ambient_volume = db.Column(db.Integer, nullable=False, default=35)
-    bg_music = db.Column(db.String(32), nullable=False, default="none")
-    bg_music_volume = db.Column(db.Integer, nullable=False, default=40)
-    bg_music_enabled = db.Column(db.Boolean, nullable=False, default=False)
 
     # Goals
     weekly_goal_hours = db.Column(db.Float, nullable=False, default=10.0)
@@ -100,7 +95,6 @@ class Course(db.Model):
         "Quiz", back_populates="course", cascade="all, delete-orphan"
     )
     notes = db.relationship("Note", back_populates="course")
-    assessments = db.relationship("Assessment", back_populates="course")
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<Course {self.code}>"
@@ -153,6 +147,12 @@ class Task(db.Model):
     description = db.Column(db.Text)
     deadline = db.Column(db.DateTime)
     priority = db.Column(db.String(10), nullable=False, default="medium")
+    # A task is either a plain task or an academic requirement (assignment,
+    # quiz, exam, project, ...). One table, one page, one set of actions.
+    kind = db.Column(db.String(24), nullable=False, default="task", index=True)
+    status = db.Column(db.String(20), nullable=False, default="not_started")
+    link_url = db.Column(db.String(1000))
+    reminder_minutes = db.Column(db.Integer, nullable=False, default=0)
     completed = db.Column(db.Boolean, nullable=False, default=False)
     completed_at = db.Column(db.DateTime)
     deleted_at = db.Column(db.DateTime)
@@ -189,7 +189,7 @@ class StudySession(db.Model):
     duration_minutes = db.Column(db.Integer, nullable=False)
     started_at = db.Column(db.DateTime, nullable=False)
     completed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    source = db.Column(db.String(16), nullable=False, default="timer")
+    source = db.Column(db.String(16), nullable=False, default="focus")
 
     course = db.relationship("Course")
 
@@ -295,29 +295,6 @@ class CalendarEvent(db.Model):
     course = db.relationship("Course")
 
 
-class Assessment(db.Model):
-    __tablename__ = "assessments"
-
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
-    course_id = db.Column(db.Integer, db.ForeignKey("courses.id"), index=True)
-    title = db.Column(db.String(200), nullable=False)
-    description = db.Column(db.Text)
-    category = db.Column(db.String(24), nullable=False, default="assignment")
-    due_at = db.Column(db.DateTime, index=True)
-    priority = db.Column(db.String(10), nullable=False, default="medium")
-    status = db.Column(db.String(20), nullable=False, default="not_started")
-    link_url = db.Column(db.String(1000))
-    reminder_minutes = db.Column(db.Integer, nullable=False, default=0)
-    task_id = db.Column(db.Integer, db.ForeignKey("tasks.id"), index=True)
-    completed_at = db.Column(db.DateTime)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    deleted_at = db.Column(db.DateTime, index=True)
-
-    course = db.relationship("Course", back_populates="assessments")
-    task = db.relationship("Task")
-
-
 class Note(db.Model):
     __tablename__ = "notes"
 
@@ -359,10 +336,10 @@ class StudyGoal(db.Model):
     goal_date = db.Column(db.Date, nullable=False, index=True)
     kind = db.Column(db.String(24), nullable=False, default="study_minutes")
     target = db.Column(db.Float, nullable=False, default=60)
-    assessment_id = db.Column(db.Integer, db.ForeignKey("assessments.id"), index=True)
+    task_id = db.Column(db.Integer, db.ForeignKey("tasks.id"), index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     updated_at = db.Column(
         db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
     )
 
-    assessment = db.relationship("Assessment")
+    task = db.relationship("Task")

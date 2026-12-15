@@ -11,6 +11,7 @@
 
   <div class="task-main">
     <div class="task-line">
+      <span class="category-chip category-{{ task.kind }}">{{ task.kind_name }}</span>
       <p class="task-title">{{ task.title }}</p>
       {{ ui.priority_badge(task.priority) }}
       {% if task.course and not task.course.deleted_at %}{{ ui.course_chip(task.course) }}{% endif %}
@@ -22,10 +23,37 @@
 
     <div class="task-meta">
       {{ ui.deadline_label(task, now) }}
+      {% if task.countdown and not task.completed %}
+        <span class="countdown{% if task.state == 'overdue' %} is-overdue{% endif %}">{{ task.countdown }}</span>
+      {% endif %}
       {% if task.completed and task.completed_at %}
         <span class="deadline">Completed {{ task.completed_at.strftime('%b %d, %H:%M') }}</span>
       {% endif %}
+      {% if task.link_url %}
+        &middot; <a href="{{ task.link_url }}" target="_blank" rel="noopener noreferrer">Open link</a>
+      {% endif %}
+      {% if task.reminder_minutes %}
+        &middot; <span class="panel-hint">Reminder
+          {% if task.reminder_minutes == 60 %}1 hour
+          {% elif task.reminder_minutes == 1440 %}1 day
+          {% elif task.reminder_minutes == 10080 %}1 week
+          {% else %}{{ task.reminder_minutes }} min{% endif %} before
+        </span>
+      {% endif %}
     </div>
+
+    <form method="post" action="{{ url_for('tasks.status', task_id=task.id) }}"
+          class="task-status-form mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ back }}">
+      <label class="form-label mb-1" for="status{{ task.id }}">Status</label>
+      <select class="form-select form-select-sm" id="status{{ task.id }}" name="status"
+              onchange="this.form.submit()">
+        {% for item in statuses %}
+          <option value="{{ item.id }}" {% if task.status == item.id %}selected{% endif %}>{{ item.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
 
     {% if task.subtask_total %}
       <div class="subtask-summary">
@@ -130,6 +158,13 @@
             </select>
           </div>
           <div class="col-6">
+            <select class="form-select form-select-sm" name="kind" aria-label="Type">
+              {% for item in kinds %}
+                <option value="{{ item.id }}" {% if task.kind == item.id %}selected{% endif %}>{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
             <select class="form-select form-select-sm" name="priority" aria-label="Priority">
               <option value="high" {% if task.priority == 'high' %}selected{% endif %}>High — red</option>
               <option value="medium" {% if task.priority == 'medium' %}selected{% endif %}>Medium — orange</option>
@@ -141,10 +176,29 @@
                    value="{{ task.deadline.strftime('%Y-%m-%dT%H:%M') if task.deadline else '' }}"
                    aria-label="Deadline">
           </div>
-          <div class="col-6 d-flex align-items-end">
+          <div class="col-6">
+            <select class="form-select form-select-sm" name="status" aria-label="Status">
+              {% for item in statuses %}
+                <option value="{{ item.id }}" {% if task.status == item.id %}selected{% endif %}>{{ item.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <input class="form-control form-control-sm" name="link_url"
+                   value="{{ task.link_url or '' }}" placeholder="Link"
+                   maxlength="1000" aria-label="Link">
+          </div>
+          <div class="col-6">
+            <select class="form-select form-select-sm" name="reminder_minutes" aria-label="Reminder">
+              {% for mins, label in [(0, 'No reminder'), (60, '1 hour before'), (1440, '1 day before'), (10080, '1 week before')] %}
+                <option value="{{ mins }}" {% if task.reminder_minutes == mins %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
             <input class="form-control form-control-sm" name="description"
                    value="{{ task.description or '' }}" placeholder="Description"
-                   maxlength="5000" aria-label="Description">
+                   maxlength="8000" aria-label="Description">
           </div>
         </div>
         <button class="btn btn-primary btn-sm mt-2" type="submit">Save</button>

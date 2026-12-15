@@ -1,12 +1,11 @@
-"""Study statistics shared by the dashboard, timer and analytics sections."""
+"""Study statistics shared by the dashboard, focus mode and analytics sections."""
 
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
-from .academics import ASSESSMENT_CATEGORY_NAMES
+from .academics import TASK_KIND_NAMES
 from .extensions import db
 from .models import (
-    Assessment,
     ClassSchedule,
     Course,
     CourseResource,
@@ -72,6 +71,14 @@ def qualifying_dates(user_id: int) -> set[date]:
 
 
 def current_streak(user_id: int) -> int:
+    """Count consecutive qualifying days up to today.
+
+    Algorithm: linear backwards scan. Input: the set of qualifying dates.
+    Process: start at today (or yesterday, if today is not finished yet) and
+    keep stepping back one day while the date is in the set.
+    Complexity: O(d) membership tests for d counted days, O(1) each because the
+    qualifying dates are stored in a set rather than a list.
+    """
     days = qualifying_dates(user_id)
     today = date.today()
     cursor = today if today in days else today - timedelta(days=1)
@@ -85,6 +92,11 @@ def current_streak(user_id: int) -> int:
 
 
 def longest_streak(user_id: int) -> int:
+    """Find the longest run of consecutive qualifying days.
+
+    Algorithm: sort, then one neighbour scan.
+    Complexity: O(d log d) to sort the dates plus O(d) for the scan.
+    """
     days = sorted(qualifying_dates(user_id))
     if not days:
         return 0
@@ -207,7 +219,6 @@ TRASH_KIND_LABELS = {
     "quiz": "Quiz",
     "resource": "Resource",
     "note": "Note",
-    "assessment": "Assignment / exam",
 }
 
 TRASH_ICONS = {
@@ -218,7 +229,6 @@ TRASH_ICONS = {
     "quiz": "bi-ui-checks",
     "resource": "bi-folder2-open",
     "note": "bi-journal-text",
-    "assessment": "bi-clipboard2-pulse",
 }
 
 
@@ -256,6 +266,8 @@ def trash_items(user_id: int) -> list[dict]:
     ):
         course = task.course.code if task.course else ""
         detail = f"{task.priority.title()} priority"
+        if task.kind != "task":
+            detail = f"{TASK_KIND_NAMES.get(task.kind, 'Requirement')} · {detail}"
         if task.description:
             detail += f" · {_truncate(task.description, 90)}"
         add("task", task, task.title, detail, course)
@@ -360,22 +372,6 @@ def trash_items(user_id: int) -> list[dict]:
             note.course.code if note.course else "",
         )
 
-    for assessment in (
-        Assessment.query.filter_by(user_id=user_id)
-        .filter(Assessment.deleted_at.isnot(None))
-        .all()
-    ):
-        detail = ASSESSMENT_CATEGORY_NAMES.get(assessment.category, "Requirement")
-        if assessment.due_at:
-            detail += f" · due {assessment.due_at.strftime('%b %d, %Y %H:%M')}"
-        add(
-            "assessment",
-            assessment,
-            assessment.title,
-            detail,
-            assessment.course.code if assessment.course else "",
-        )
-
     items.sort(key=lambda item: (item["deleted_at"] or datetime.min), reverse=True)
     return items
 
@@ -396,13 +392,24 @@ PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
 
 
 def task_sort_key(task: Task):
-    """Priority first, then nearest deadline, then course, then newest."""
+    """Priority first, then nearest deadline, then course, then newest.
+
+    Returns a tuple, which is the data structure that lets Python compare all
+    four keys in order. Sorting the resulting list is O(n log n).
+    """
     deadline = task.deadline or datetime.max
     course_code = task.course.code.lower() if task.course else "~"
     return (PRIORITY_RANK.get(task.priority, 3), deadline, course_code, -task.id)
 
 
 def sort_tasks(tasks) -> list[Task]:
+    """Return the tasks in display order.
+
+    Algorithm: multi-key comparison sort (Python's Timsort).
+    Input: an unordered list of Task rows. Process: compare the tuple keys.
+    Output: a new list ordered by priority, deadline, course and id.
+    Complexity: O(n log n) time, O(n) extra space for the new list.
+    """
     return sorted(tasks, key=task_sort_key)
 
 

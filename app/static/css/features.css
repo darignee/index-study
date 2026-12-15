@@ -1,6 +1,6 @@
 /* ============================================================
    Index — MODIFY 104 feature styles
-   Academic calendar, assignments, notes, focus and goals.
+   Academic calendar, tasks, notes, focus and goals.
    ============================================================ */
 
 /* ---------- Shared additions ---------- */
@@ -970,32 +970,250 @@
 .goal-history-track { height: 6px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
 .goal-history-value { text-align: right; font-weight: 500; }
 
-/* ---------- Focus mode ---------- */
+/* ---------- Focus mode / Pomodoro ---------- */
 
 .focus-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 
-.focus-card { border-width: 1px; }
+.focus-head-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
 
-.preset-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-
-.preset-chip {
+.focus-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
   border: 1px solid var(--line);
-  background: #fff;
   border-radius: 999px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.78rem;
-  color: var(--muted-2);
+  background: var(--surface);
+  font-size: 0.82rem;
 }
 
-.preset-chip:hover { border-color: var(--ink); color: var(--ink); }
-.preset-chip.is-active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.focus-stat-pill > span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.focus-stat-pill strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pomodoro-shell {
+  max-width: 960px;
+  margin: 0 auto 1.25rem;
+}
+
+.pomodoro-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 400px;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(1.25rem, 4vw, 3rem);
+  color: var(--ink);
+  text-align: center;
+  background: transparent;
+}
+
+.pomodoro-topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+
+.pomodoro-phase,
+.pomodoro-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.pomodoro-phase {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: var(--page);
+}
+
+.pomodoro-description {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.pomodoro-context {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.1rem;
+}
+
+.pomodoro-context[hidden] {
+  display: none;
+}
+
+.pomodoro-context-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  max-width: 100%;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pomodoro-display {
+  margin: 0.25rem 0 0.1rem;
+  font-size: clamp(4rem, 14vw, 9rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.pomodoro-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.pomodoro-dot {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted-2);
+  background: transparent;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.pomodoro-dot.is-done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pomodoro-dot.is-current {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: scale(1.2);
+}
+
+.pomodoro-cycle-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pomodoro-progress {
+  width: min(440px, 100%);
+  height: 7px;
+  margin: 0.55rem 0 0.1rem;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.pomodoro-progress-bar {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.4s linear;
+}
+
+.pomodoro-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.pomodoro-start {
+  min-width: min(320px, 78vw);
+  padding: 0.95rem 3rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 24px rgba(24, 24, 27, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.pomodoro-start:hover {
+  transform: translateY(-2px);
+  background: var(--accent-strong);
+  box-shadow: 0 14px 30px rgba(24, 24, 27, 0.24);
+}
+
+.pomodoro-start:active {
+  transform: translateY(0);
+}
+
+.pomodoro-start:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.pomodoro-reset {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 0.35rem 1.05rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.pomodoro-reset:hover {
+  background: var(--page);
+  color: var(--ink);
+}
+
+.pomodoro-reset[hidden] {
+  display: none;
+}
+
+.focus-collapsible[hidden] {
+  display: none !important;
+}
 
 .focus-task-list { list-style: none; margin: 0; padding: 0; }
 
@@ -1028,6 +1246,36 @@
 .focus-task-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-task-course { font-size: 0.7rem; color: var(--muted-2); }
 
+/* Dashboard focus call-to-action */
+.dashboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.focus-dominant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.8rem 1.65rem;
+  border-radius: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.focus-dominant-btn .bi {
+  font-size: 1.2rem;
+}
+
+.focus-dominant-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 767.98px) {
@@ -1043,4 +1291,13 @@
 
 @media (max-width: 575.98px) {
   .note-grid { grid-template-columns: 1fr; }
+  .pomodoro-stage {
+    min-height: 440px;
+    padding: 2rem 1rem;
+    border-radius: 22px;
+  }
+  .pomodoro-start {
+    min-width: min(280px, 80vw);
+    padding: 0.95rem 2rem;
+  }
 }

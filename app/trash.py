@@ -4,7 +4,6 @@ from flask_login import current_user
 
 from .extensions import db
 from .models import (
-    Assessment,
     CalendarEvent,
     ClassSchedule,
     Course,
@@ -12,15 +11,12 @@ from .models import (
     Flashcard,
     Note,
     Quiz,
-    StudyGoal,
     StudySession,
     Task,
 )
 from .uploads import delete_upload
 
-TRASH_KINDS = {
-    "task", "course", "meeting", "card", "quiz", "resource", "note", "assessment"
-}
+TRASH_KINDS = {"task", "course", "meeting", "card", "quiz", "resource", "note"}
 
 
 def _resource_for(user_id: int, resource_id: int, include_deleted: bool = False):
@@ -85,15 +81,6 @@ def _note_for(user_id: int, note_id: int, include_deleted: bool = False):
     return note
 
 
-def _assessment_for(user_id: int, assessment_id: int, include_deleted: bool = False):
-    assessment = db.session.get(Assessment, assessment_id)
-    if assessment is None or assessment.user_id != user_id:
-        return None
-    if not include_deleted and assessment.deleted_at is None:
-        return None
-    return assessment
-
-
 def _course_for(user_id: int, course_id: int, include_deleted: bool = False):
     course = db.session.get(Course, course_id)
     if course is None or course.user_id != user_id:
@@ -111,7 +98,6 @@ FINDERS = {
     "quiz": _quiz_for,
     "resource": _resource_for,
     "note": _note_for,
-    "assessment": _assessment_for,
 }
 
 
@@ -149,14 +135,10 @@ def purge_item(user_id: int, kind: str, item_id: int) -> tuple[bool, str]:
         Task.query.filter_by(course_id=item.id).update({"course_id": None})
         StudySession.query.filter_by(course_id=item.id).update({"course_id": None})
         Note.query.filter_by(course_id=item.id).update({"course_id": None})
-        Assessment.query.filter_by(course_id=item.id).update({"course_id": None})
         CalendarEvent.query.filter_by(course_id=item.id).update({"course_id": None})
         db.session.delete(item)
     elif kind == "resource":
         delete_upload(item.course_id, item.stored_name)
-        db.session.delete(item)
-    elif kind == "assessment":
-        StudyGoal.query.filter_by(assessment_id=item.id).update({"assessment_id": None})
         db.session.delete(item)
     else:
         db.session.delete(item)

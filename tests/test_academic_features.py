@@ -4,7 +4,6 @@ from datetime import date, datetime, time, timedelta
 from app import create_app
 from app.extensions import db
 from app.models import (
-    Assessment,
     CalendarEvent,
     Course,
     Flashcard,
@@ -141,7 +140,7 @@ class AcademicFeaturesTestCase(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(Course.query.filter_by(code="MA 210").first().schedule_entries.__len__(), 1)
 
-    def test_calendar_combines_class_task_and_assessment_events(self):
+    def test_calendar_combines_class_task_and_requirement_events(self):
         course = self.make_course()
         target = date.today()
         self.client.post(
@@ -155,13 +154,13 @@ class AcademicFeaturesTestCase(unittest.TestCase):
         )
         due = datetime.combine(target, time(17, 0)).strftime("%Y-%m-%dT%H:%M")
         self.client.post(
-            "/assignments/new",
+            "/tasks/new",
             data={
                 "title": "Final project",
-                "category": "project",
+                "kind": "project",
                 "priority": "high",
                 "status": "not_started",
-                "due_at": due,
+                "deadline": due,
                 "course_id": course.id,
             },
         )
@@ -285,7 +284,12 @@ class AcademicFeaturesTestCase(unittest.TestCase):
             user = User.query.filter_by(email="demo@index.local").first()
             db.session.add(Note(user_id=user.id, course_id=course.id, title="Kept note"))
             db.session.add(
-                Assessment(user_id=user.id, course_id=course.id, title="Kept assessment")
+                Task(
+                    user_id=user.id,
+                    course_id=course.id,
+                    title="Kept assessment",
+                    kind="assignment",
+                )
             )
             db.session.add(
                 CalendarEvent(
@@ -305,35 +309,34 @@ class AcademicFeaturesTestCase(unittest.TestCase):
         with self.app.app_context():
             self.assertIsNone(Note.query.filter_by(title="Kept note").first().course_id)
             self.assertIsNone(
-                Assessment.query.filter_by(title="Kept assessment").first().course_id
+                Task.query.filter_by(title="Kept assessment").first().course_id
             )
             self.assertIsNone(
                 CalendarEvent.query.filter_by(title="Kept event").first().course_id
             )
 
-    def test_assignment_completion_updates_linked_task_without_calendar_duplicate(self):
+    def test_requirement_completion_updates_task_without_calendar_duplicate(self):
         course = self.make_course()
         due = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
         self.client.post(
-            "/assignments/new",
+            "/tasks/new",
             data={
                 "title": "Essay draft",
-                "category": "assignment",
+                "kind": "assignment",
                 "priority": "high",
                 "status": "not_started",
-                "due_at": due,
+                "deadline": due,
                 "course_id": course.id,
-                "create_task": "on",
             },
         )
         with self.app.app_context():
-            assessment = Assessment.query.filter_by(title="Essay draft").first()
-            self.assertIsNotNone(assessment.task_id)
-            assessment_id = assessment.id
-            task_id = assessment.task_id
+            task = Task.query.filter_by(title="Essay draft").first()
+            self.assertIsNotNone(task)
+            self.assertEqual(task.kind, "assignment")
+            task_id = task.id
 
         self.client.post(
-            f"/assignments/{assessment_id}/status",
+            f"/tasks/{task_id}/status",
             data={"status": "completed"},
         )
         with self.app.app_context():
@@ -345,14 +348,12 @@ class AcademicFeaturesTestCase(unittest.TestCase):
         from app.routes.calendar import _events_between
 
         with self.app.test_request_context("/calendar/"):
-            events = _events_between(
-                self.user().id, due_date := datetime.strptime(due, "%Y-%m-%dT%H:%M").date(),
-                due_date,
-            )
+            due_date = datetime.strptime(due, "%Y-%m-%dT%H:%M").date()
+            events = _events_between(self.user().id, due_date, due_date)
         self.assertEqual(
             len([event for event in events if event["title"] == "Essay draft"]),
             1,
-            "linked task must not duplicate the assessment event",
+            "one requirement must produce one calendar event",
         )
 
 

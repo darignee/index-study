@@ -3,7 +3,7 @@ from datetime import datetime
 from flask import Blueprint, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
-from ..academics import assessment_rows, goal_summary
+from ..academics import goal_summary, requirement_rows
 from ..models import Course, Task
 from ..services import (
     pending_task_count,
@@ -41,9 +41,7 @@ def dashboard():
     )
 
     upcoming_assessments = [
-        row
-        for row in assessment_rows(current_user.id)
-        if row.status != "completed"
+        row for row in requirement_rows(current_user.id) if not row.completed
     ][:5]
     goals = goal_summary(current_user.id, now.date())
 

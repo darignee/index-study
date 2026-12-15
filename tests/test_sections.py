@@ -9,7 +9,7 @@ SECTIONS = {
     "/courses/": b"Courses",
     "/schedule/": b"Schedule",
     "/tasks/": b"Tasks",
-    "/timer/": b"Timer",
+    "/focus/": b"Focus mode",
     "/quizzes/": b"Quizzes",
     "/analytics/": b"Analytics",
 }
@@ -58,18 +58,46 @@ class SectionsTestCase(unittest.TestCase):
         self.assertEqual(response.data.count(b'aria-current="page"'), 1)
         self.assertIn(b'href="/tasks/"', response.data)
 
-    def test_top_nav_lists_exactly_the_seven_sections(self):
+    def test_top_nav_lists_main_sections_and_focus_mode(self):
         response = self.client.get("/dashboard")
         for label in [
             b">Dashboard<",
             b">Courses<",
             b">Schedule<",
             b">Tasks<",
-            b">Timer<",
             b">Quizzes<",
             b">Analytics<",
+            b"Focus Mode",
         ]:
             self.assertIn(label, response.data, label)
+        self.assertNotIn(b"/timer/", response.data)
+        self.assertNotIn(b"bi-stopwatch", response.data)
+
+    def test_timer_section_is_gone_and_focus_mode_is_the_pomodoro(self):
+        self.assertEqual(self.client.get("/timer/").status_code, 404)
+
+        dashboard = self.client.get("/dashboard")
+        self.assertIn(b"focus-dominant-btn", dashboard.data)
+
+        focus = self.client.get("/focus/")
+        self.assertEqual(focus.status_code, 200)
+        body = focus.data
+        self.assertIn(b"pomodoro-stage", body)
+        self.assertIn(b"id=\"timerStart\"", body)
+        self.assertIn(b"id=\"focusMinutes\"", body)
+        self.assertIn(b"id=\"shortBreakMinutes\"", body)
+        self.assertIn(b"id=\"longBreakMinutes\"", body)
+        self.assertIn(b"id=\"sessionsBeforeLong\"", body)
+        self.assertIn(b"Work or study without distractions.", body)
+        self.assertNotIn(b"Relax, stretch, or drink water.", body)
+        self.assertNotIn(b"Complete four focus sessions.", body)
+        self.assertNotIn(b"pomodoro-guide", body)
+        self.assertNotIn(b"Exit focus", body)
+        self.assertNotIn(b"Full timer", body)
+        self.assertNotIn(b"Background sound", body)
+        self.assertNotIn(b"Play my background sound", body)
+        self.assertNotIn(b"ambientEnable", body)
+        self.assertNotIn(b"ambientVolume", body)
 
     def test_dashboard_is_the_post_login_landing_page(self):
         response = self.client.post(

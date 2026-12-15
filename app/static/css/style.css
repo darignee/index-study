@@ -1912,67 +1912,6 @@ html[data-theme="plum"] {
   margin-bottom: 0.5rem;
 }
 
-/* ---------- Timer ---------- */
-
-.timer-card {
-  border-top: 3px solid var(--accent);
-}
-
-.timer-phase {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.timer-status {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 999px;
-  padding: 0.2rem 0.6rem;
-}
-
-.timer-display {
-  font-size: clamp(3.6rem, 12vw, 5.6rem);
-  font-weight: 300;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-align: center;
-  padding: 0.5rem 0;
-}
-
-.timer-progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--line-soft);
-  overflow: hidden;
-}
-
-.timer-progress-bar {
-  height: 100%;
-  width: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  transition: width 0.4s linear;
-}
-
-.timer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.timer-note {
-  font-size: 0.72rem;
-  line-height: 1.6;
-  color: var(--muted);
-  margin: 1rem 0 0;
-}
-
 .streak-chip {
   display: inline-flex;
   align-items: center;
@@ -1997,51 +1936,6 @@ html[data-theme="plum"] {
 @keyframes fire-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.12); }
-}
-
-.timer-widget {
-  position: fixed;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  z-index: 35;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.5rem 0.85rem;
-  background: var(--ink);
-  color: #fff;
-  border-radius: 999px;
-  box-shadow: 0 10px 24px rgba(24, 24, 27, 0.22);
-  font-size: 0.78rem;
-  text-decoration: none;
-}
-
-.timer-widget:hover {
-  color: #fff;
-  text-decoration: none;
-}
-
-.timer-widget-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4ade80;
-}
-
-.timer-widget.is-paused .timer-widget-dot {
-  background: #fbbf24;
-}
-
-.timer-widget-phase {
-  opacity: 0.7;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.timer-widget-time {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 .range-value {

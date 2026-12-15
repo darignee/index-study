@@ -14,3 +14,6 @@ instance/
 .DS_Store
 .pytest_cache/
 .coverage
+
+# Local project documentation, diagrams and defense deliverables
+docs/

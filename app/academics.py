@@ -8,13 +8,7 @@ from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 
 from .extensions import db
-from .models import (
-    Assessment,
-    FlashcardReview,
-    StudyGoal,
-    StudySession,
-    Task,
-)
+from .models import FlashcardReview, StudyGoal, StudySession, Task
 
 ASSESSMENT_CATEGORIES = [
     {"id": "assignment", "name": "Assignment", "icon": "bi-journal-text"},
@@ -25,6 +19,12 @@ ASSESSMENT_CATEGORIES = [
     {"id": "presentation", "name": "Presentation", "icon": "bi-easel2"},
     {"id": "other", "name": "Other requirement", "icon": "bi-collection"},
 ]
+# A plain task is the first kind. The rest are the old assignment/exam
+# categories, now stored in the same table and edited on the same page.
+TASK_KINDS = [{"id": "task", "name": "Task", "icon": "bi-check2-square"}] + ASSESSMENT_CATEGORIES
+TASK_KIND_IDS = {item["id"] for item in TASK_KINDS}
+TASK_KIND_NAMES = {item["id"]: item["name"] for item in TASK_KINDS}
+
 ASSESSMENT_CATEGORY_IDS = {item["id"] for item in ASSESSMENT_CATEGORIES}
 ASSESSMENT_CATEGORY_NAMES = {item["id"]: item["name"] for item in ASSESSMENT_CATEGORIES}
 
@@ -129,29 +129,31 @@ def format_countdown(moment, now=None):
     return f"{label} overdue" if overdue else f"in {label}"
 
 
-def assessment_state(assessment, now=None):
+def assessment_state(task, now=None):
     """Classification used by filters, badges and the calendar."""
     now = now or datetime.now()
-    if assessment.status == "completed":
+    if task.status == "completed" or task.completed:
         return "completed"
-    if assessment.due_at and assessment.due_at < now:
+    if task.deadline and task.deadline < now:
         return "overdue"
-    if assessment.due_at and (assessment.due_at - now) <= timedelta(days=3):
+    if task.deadline and (task.deadline - now) <= timedelta(days=3):
         return "soon"
     return "upcoming"
 
 
-def assessment_rows(user_id, now=None):
+def requirement_rows(user_id, now=None):
+    """Assignments and exams, stored as tasks whose kind is not 'task'."""
     now = now or datetime.now()
     rows = (
-        Assessment.query.filter_by(user_id=user_id, deleted_at=None)
-        .order_by(Assessment.due_at.is_(None), Assessment.due_at.asc())
+        Task.query.filter_by(user_id=user_id, deleted_at=None)
+        .filter(Task.kind != "task")
+        .order_by(Task.deadline.is_(None), Task.deadline.asc())
         .all()
     )
     for row in rows:
         row.state = assessment_state(row, now)
-        row.countdown = format_countdown(row.due_at, now)
-        row.category_name = ASSESSMENT_CATEGORY_NAMES.get(row.category, "Other")
+        row.countdown = format_countdown(row.deadline, now)
+        row.category_name = ASSESSMENT_CATEGORY_NAMES.get(row.kind, "Other")
         row.status_name = ASSESSMENT_STATUS_NAMES.get(row.status, "Not started")
     return rows
 
@@ -223,26 +225,28 @@ def goal_value(user_id, kind, day, assessment_id=None):
 
     if kind == "assessment":
         if assessment_id:
-            assessment = db.session.get(Assessment, assessment_id)
+            task = db.session.get(Task, assessment_id)
             if (
-                assessment is None
-                or assessment.user_id != user_id
-                or assessment.deleted_at is not None
+                task is None
+                or task.user_id != user_id
+                or task.deleted_at is not None
+                or task.kind == "task"
             ):
                 return 0.0
             done = (
-                assessment.status == "completed"
-                and assessment.completed_at
-                and start <= assessment.completed_at < end
+                task.status == "completed"
+                and task.completed_at
+                and start <= task.completed_at < end
             )
             return 1.0 if done else 0.0
         return float(
-            Assessment.query.filter(
-                Assessment.user_id == user_id,
-                Assessment.deleted_at.is_(None),
-                Assessment.status == "completed",
-                Assessment.completed_at >= start,
-                Assessment.completed_at < end,
+            Task.query.filter(
+                Task.user_id == user_id,
+                Task.deleted_at.is_(None),
+                Task.kind != "task",
+                Task.status == "completed",
+                Task.completed_at >= start,
+                Task.completed_at < end,
             ).count()
         )
 
@@ -251,7 +255,7 @@ def goal_value(user_id, kind, day, assessment_id=None):
 
 def goal_payload(goal, day=None):
     day = day or goal.goal_date
-    value = goal_value(goal.user_id, goal.kind, day, goal.assessment_id)
+    value = goal_value(goal.user_id, goal.kind, day, goal.task_id)
     target = float(goal.target or 0)
     percent = min(100, round(value / target * 100)) if target > 0 else 0
     meta = GOAL_KIND_MAP.get(goal.kind, GOAL_KIND_MAP["study_minutes"])

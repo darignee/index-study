@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask, request
+from flask import Flask, render_template, request
 from flask_login import current_user
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -52,19 +52,49 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["csrf_token"] = csrf_token
 
+    # Friendly pages for the errors a student can actually reach: a bad link, a
+    # record that belongs to someone else, an oversized upload, a failed write.
+    from werkzeug.exceptions import HTTPException
+
+    error_copy = {
+        400: ("Bad request", "The request could not be processed. Please try again."),
+        404: (
+            "Page not found",
+            "This page does not exist, or the record belongs to another account.",
+        ),
+        405: ("Method not allowed", "That action is not available on this page."),
+        413: ("File too large", "Course materials must be 16 MB or smaller."),
+        500: (
+            "Something went wrong",
+            "The request could not be completed, so nothing was saved.",
+        ),
+    }
+
+    @app.errorhandler(HTTPException)
+    def _handle_http_error(error):
+        code = error.code or 500
+        if code >= 500:
+            db.session.rollback()
+        title, message = error_copy.get(code, ("Something went wrong", "Please try again."))
+        if code == 400 and "csrf" in str(error.description or "").lower():
+            message = "Your session expired. Reload the page and try again."
+        return (
+            render_template("errors/error.html", code=code, title=title, message=message),
+            code,
+        )
+
     from .academics import (
         ASSESSMENT_CATEGORIES,
         ASSESSMENT_STATUSES,
+        TASK_KINDS,
         EVENT_CATEGORIES,
         GOAL_KINDS,
         format_countdown,
     )
     from .appearance import (
         ALARMS,
-        AMBIENTS,
         CHART_TYPES,
         COURSE_COLORS,
-        MUSIC,
         THEMES,
     )
     from .services import DAY_NAMES, format_minutes, format_until, trash_count
@@ -74,13 +104,12 @@ def create_app(config_class=Config) -> Flask:
         return {
             "THEMES": THEMES,
             "ALARMS": ALARMS,
-            "AMBIENTS": AMBIENTS,
-            "MUSIC": MUSIC,
             "COURSE_COLORS": COURSE_COLORS,
             "CHART_TYPES": CHART_TYPES,
             "DAY_NAMES": DAY_NAMES,
             "ASSESSMENT_CATEGORIES": ASSESSMENT_CATEGORIES,
             "ASSESSMENT_STATUSES": ASSESSMENT_STATUSES,
+            "TASK_KINDS": TASK_KINDS,
             "EVENT_CATEGORIES": EVENT_CATEGORIES,
             "GOAL_KINDS": GOAL_KINDS,
             "format_minutes": format_minutes,
@@ -92,7 +121,6 @@ def create_app(config_class=Config) -> Flask:
         }
 
     from .routes.analytics import analytics_bp
-    from .routes.assignments import assignments_bp
     from .routes.auth import auth_bp
     from .routes.calendar import calendar_bp
     from .routes.courses import courses_bp
@@ -104,7 +132,6 @@ def create_app(config_class=Config) -> Flask:
     from .routes.schedule import schedule_bp
     from .routes.settings import settings_bp
     from .routes.tasks import tasks_bp
-    from .routes.timer import timer_bp
     from .routes.trash import trash_bp
 
     app.register_blueprint(main_bp)
@@ -114,11 +141,9 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(schedule_bp)
     app.register_blueprint(tasks_bp)
     app.register_blueprint(calendar_bp)
-    app.register_blueprint(assignments_bp)
     app.register_blueprint(notes_bp)
     app.register_blueprint(goals_bp)
     app.register_blueprint(focus_bp)
-    app.register_blueprint(timer_bp)
     app.register_blueprint(quizzes_bp)
     app.register_blueprint(analytics_bp)
     app.register_blueprint(trash_bp)

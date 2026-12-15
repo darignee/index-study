@@ -227,16 +227,14 @@
   }
 
   /* Volume read-outs. */
-  [["alarmVolume", "alarmVolumeOut"], ["ambientVolume", "ambientVolumeOut"], ["bgMusicVolume", "bgMusicVolumeOut"]].forEach(
-    function (pair) {
-      const input = document.getElementById(pair[0]);
-      const output = document.getElementById(pair[1]);
-      if (!input || !output) return;
-      input.addEventListener("input", function () {
-        output.textContent = input.value + "%";
-      });
-    }
-  );
+  [["alarmVolume", "alarmVolumeOut"]].forEach(function (pair) {
+    const input = document.getElementById(pair[0]);
+    const output = document.getElementById(pair[1]);
+    if (!input || !output) return;
+    input.addEventListener("input", function () {
+      output.textContent = input.value + "%";
+    });
+  });
 
   /* Simple elapsed-time counter on quizzes. */
   const quizTimer = document.querySelector("[data-quiz-timer]");

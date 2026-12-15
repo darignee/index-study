@@ -382,16 +382,16 @@ class FeatureTestCase(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(pending_task_count(uid), 0)
 
-    # ---------- timer & statistics ----------
+    # ---------- focus timer & statistics ----------
 
-    def test_timer_completion_saves_session_only_when_valid(self):
+    def test_focus_completion_saves_session_only_when_valid(self):
         course_id = self.make_course()
         response = self.client.post(
-            "/timer/complete",
+            "/focus/complete",
             json={
                 "duration_minutes": 90,
                 "course_id": course_id,
-                "source": "timer",
+                "source": "focus",
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -405,18 +405,18 @@ class FeatureTestCase(unittest.TestCase):
             self.assertEqual(session.duration_minutes, 90)
             self.assertEqual(session.course_id, course_id)
 
-        response = self.client.get("/timer/")
+        response = self.client.get("/focus/")
         self.assertIn(b"1h 30m", response.data)
         self.assertIn(b"is-lit", response.data)
 
-        invalid = self.client.post("/timer/complete", json={"duration_minutes": 0})
+        invalid = self.client.post("/focus/complete", json={"duration_minutes": 0})
         self.assertEqual(invalid.status_code, 400)
         with self.app.app_context():
             self.assertEqual(StudySession.query.count(), 1)
 
     def test_manual_study_time_is_saved(self):
         self.client.post(
-            "/timer/manual",
+            "/focus/manual",
             data={"duration_minutes": 45, "course_id": ""},
             follow_redirects=True,
         )
@@ -486,8 +486,6 @@ class FeatureTestCase(unittest.TestCase):
                 "alarm_sound": "bell",
                 "alarm_volume": "40",
                 "alarm_muted": "on",
-                "ambient_sound": "rain",
-                "ambient_volume": "20",
             },
         )
         with self.app.app_context():
@@ -495,8 +493,6 @@ class FeatureTestCase(unittest.TestCase):
             self.assertEqual(user.alarm_sound, "bell")
             self.assertEqual(user.alarm_volume, 40)
             self.assertTrue(user.alarm_muted)
-            self.assertEqual(user.ambient_sound, "rain")
-            self.assertEqual(user.ambient_volume, 20)
 
         self.client.post("/settings/goal", data={"weekly_goal_hours": "12.5"})
         with self.app.app_context():

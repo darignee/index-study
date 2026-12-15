@@ -5,13 +5,13 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from ..academics import (
-    ASSESSMENT_CATEGORY_NAMES,
     EVENT_CATEGORIES,
     EVENT_CATEGORY_IDS,
     EVENT_CATEGORY_MAP,
+    TASK_KIND_NAMES,
 )
 from ..extensions import db
-from ..models import Assessment, CalendarEvent, ClassSchedule, Course, Task
+from ..models import CalendarEvent, ClassSchedule, Course, Task
 
 calendar_bp = Blueprint("calendar", __name__, url_prefix="/calendar")
 
@@ -42,6 +42,13 @@ def parse_time(value: str):
 
 
 def _range_for(view: str, anchor: date):
+    """Return the first and last day shown for a calendar view.
+
+    Algorithm: grid expansion with date arithmetic. For a month, the grid is
+    padded to whole weeks with ``timedelta`` and ``monthrange`` so every row has
+    seven days. Complexity: O(1) arithmetic per view, independent of the number
+    of events; the events are then fetched for the resulting date range.
+    """
     if view == "month":
         first = anchor.replace(day=1)
         grid_start = first - timedelta(days=first.weekday())
@@ -119,36 +126,6 @@ def _events_between(user_id: int, start_date: date, end_date: date):
     range_end = datetime.combine(end_date + timedelta(days=1), time.min)
     events = []
 
-    assessments = (
-        Assessment.query.filter_by(user_id=user_id, deleted_at=None)
-        .filter(Assessment.due_at.isnot(None))
-        .filter(Assessment.due_at >= range_start, Assessment.due_at < range_end)
-        .all()
-    )
-    linked_task_ids = {item.task_id for item in assessments if item.task_id}
-    for assessment in assessments:
-        events.append(
-            _event(
-                title=assessment.title,
-                category=assessment.category
-                if assessment.category in EVENT_CATEGORY_IDS
-                else "other",
-                start=assessment.due_at,
-                subtitle=" · ".join(
-                    part
-                    for part in [
-                        assessment.course.code if assessment.course else "",
-                        ASSESSMENT_CATEGORY_NAMES.get(assessment.category, ""),
-                        "Completed" if assessment.status == "completed" else "",
-                    ]
-                    if part
-                ),
-                url=url_for("assignments.index"),
-                kind="assessment",
-                completed=assessment.status == "completed",
-            )
-        )
-
     tasks = (
         Task.query.filter_by(user_id=user_id, deleted_at=None)
         .filter(Task.deadline.isnot(None))
@@ -156,23 +133,21 @@ def _events_between(user_id: int, start_date: date, end_date: date):
         .all()
     )
     for task in tasks:
-        if task.id in linked_task_ids:
-            continue
+        category = task.kind if task.kind in EVENT_CATEGORY_IDS else "other"
+        subtitle_parts = [
+            task.course.code if task.course and not task.course.deleted_at else "",
+            TASK_KIND_NAMES.get(task.kind, "Task") if task.kind != "task" else "",
+            "High priority" if task.priority == "high" else "",
+            "Completed" if task.completed else "",
+        ]
         events.append(
             _event(
                 title=task.title,
-                category="task",
+                category=category,
                 start=task.deadline,
-                subtitle=" · ".join(
-                    part
-                    for part in [
-                        task.course.code if task.course and not task.course.deleted_at else "",
-                        "High priority" if task.priority == "high" else "",
-                    ]
-                    if part
-                ),
+                subtitle=" · ".join(part for part in subtitle_parts if part),
                 url=url_for("tasks.index"),
-                kind="task",
+                kind="assessment" if task.kind != "task" else "task",
                 completed=task.completed,
             )
         )

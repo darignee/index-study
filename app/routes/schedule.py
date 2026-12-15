@@ -29,7 +29,17 @@ def owned_entry(entry_id: int, include_deleted: bool = False) -> ClassSchedule:
 
 
 def overlapping_entry(entry: ClassSchedule, day: int, start, end):
-    """Return another active meeting that overlaps the proposed time, if any."""
+    """Return another active meeting that overlaps the proposed time, if any.
+
+    Algorithm: interval-overlap test, which is two comparisons instead of
+    checking every minute of the day. Two intervals overlap when one starts
+    before the other ends and ends after the other starts.
+
+    Input: the proposed day, start and end. Process: one filtered query for the
+    same weekday. Output: the first conflicting meeting, or None.
+    Complexity: O(m) for the m meetings on that weekday, with the filter pushed
+    into the database; O(1) extra space.
+    """
     query = (
         ClassSchedule.query.join(Course)
         .filter(
